@@ -373,6 +373,23 @@ Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `sho
 files. Build: JS 11.02 kB gzip, CSS 4.21 kB. Screenshot:
 `docs/screens/install-guide-phone-dark.png`.
 
+## Installability audit (2026-11-29)
+
+Ran Lighthouse 11.7.1 with `--only-categories=pwa` against the built app on localhost
+(Edge headless, fixtures via `YT_KEY=''`). Lighthouse 13 removed the PWA category, so
+11 is the newest version that can produce this score.
+
+PWA score **1/1**. Every binary audit passed: installable manifest and service worker,
+custom splash screen, themed address bar, viewport sizing, viewport meta tag and a
+maskable icon. Three manual audits (cross-browser, transitions, one URL per page) are
+not scored by Lighthouse; the router already gives every screen a URL, and WebKit
+remains unverified below.
+
+Checked the deployed origin over HTTP as well: `/manifest.webmanifest` answers
+`application/manifest+json`, `/sw.js` answers `application/javascript` with
+`Cache-Control: no-cache` and `Service-Worker-Allowed: /`, and all five icons plus
+`logo.svg` answer 200 with the right content type. No code changes were needed.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -392,7 +409,9 @@ files. Build: JS 11.02 kB gzip, CSS 4.21 kB. Screenshot:
 - Standalone (Home Screen) behaviour: storage, fullscreen video, status bar, safe areas.
   This now includes the service worker: offline opening was only proven in Chromium, not
   in a Home Screen app on the iPad.
-- Real WebKit/Safari rendering. Screenshots and smoke tests run in system Edge.
+- Real WebKit/Safari rendering. Screenshots, smoke and the Lighthouse audit run in
+  system Edge; the browser here cannot load `vercel.app`, so the deployed origin was
+  only checked over HTTP, not in a browser.
 - The player handshake itself: `listening` → `infoDelivery` → `start=`. The storage side
   is proven with a synthetic message, but this machine blocks `youtube-nocookie.com`, so
   the real player has never answered here.
@@ -409,6 +428,8 @@ files. Build: JS 11.02 kB gzip, CSS 4.21 kB. Screenshot:
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Ran a Lighthouse PWA audit (score 1/1) and verified the deployed manifest,
+  worker and icons over HTTP; no code changes were needed.
 - 2026-11-29 — Added a Home Screen shortcut: bar plus button, guide panel, native share
   sheet with a clipboard fallback, hidden once installed.
 - 2026-11-29 — Added chapter pills on the watch screen, parsed from description
