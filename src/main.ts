@@ -77,6 +77,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) paintFree();
 });
 
+// iOS sets standalone; display-mode covers engines that use the manifest instead.
+const installed =
+  (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+  window.matchMedia('(display-mode: standalone)').matches;
+const installButton = document.getElementById('install') as HTMLButtonElement | null;
+if (!installed && installButton) installButton.hidden = false;
+
 function updateCountdown() {
   if (!countdown) return;
   const target = Date.parse(`${app.exam.date}T00:00:00`);

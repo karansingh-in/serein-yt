@@ -232,6 +232,10 @@ img {
     background-color 150ms var(--ease);
 }
 
+.icon-btn[hidden] {
+  display: none;
+}
+
 .icon-btn:hover {
   color: var(--text-1);
   background: var(--surface);

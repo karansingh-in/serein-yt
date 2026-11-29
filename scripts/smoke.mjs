@@ -328,6 +328,20 @@ await withBrowser(async (browser) => {
     `paused time did not survive a reload (showed ${afterReload})`,
   );
 
+  // a Home Screen shortcut is offered until the app is already installed
+  check(await page.locator('#install').isVisible(), 'Home Screen shortcut button is missing');
+  const installedContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  await installedContext.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
+  });
+  const installedPage = await installedContext.newPage();
+  await installedPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  check(
+    !(await installedPage.locator('#install').isVisible()),
+    'Home Screen shortcut is still shown when already installed',
+  );
+  await installedContext.close();
+
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   const controlled = await page.evaluate(async () => {
