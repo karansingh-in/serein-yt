@@ -24,19 +24,15 @@ The sample images were drawn for the old topics. They are clearly marked SAMPLE,
 words no longer match the titles next to them. Regenerating six images with the new subject
 names would remove the mismatch.
 
-## After 4C: playback speed, remembered
+## After 4C: playback speed, remembered — built 2026-11-29
 
-The embed is already wired for `postMessage`, so `setPlaybackRate` is one more command and
-one small control. Lectures are the use case: 1.25× and 1.5× are normal for a one-shot, and
-1× for a derivation. Remember the last speed, apply it on the next video, show it in the
-player line. About 30 lines plus a three-option control under the player. This is the
-cheapest real feature left, and it needs no new permission.
+1× / 1.25× / 1.5× control on Watch, stored in `localStorage` and sent to the embed over
+the existing widget channel. Moment pins were built alongside it.
 
-## Saved for later
+## Saved for later — built 2026-11-29
 
-The app has no way to keep a video you are not ready for. A "Save" action on the watch
-screen and on cards, a Saved list in the tab row, all in `localStorage`, no accounts. About
-60 lines. The one thing a study app is expected to have and this one does not.
+Saved tab, bookmark button with the owner's exact copy, offline rows and a note for
+videos blocked outside the 40-minute window.
 
 ## Quota meter
 
@@ -77,6 +73,5 @@ History and saved positions live only in the iPad's `localStorage`, which iOS ca
 button that downloads a JSON file, and one that reads it back, would make that recoverable.
 About 30 lines.
 
-**Recommended order:** playback speed, saved for later, then the accessibility pass. The
-first two are what a study app is expected to do; the third is what the SPEC already
-promised.
+**Remaining order:** export/import progress, revision queue, time filter and hide
+watched, then the accessibility pass that the SPEC already promised.

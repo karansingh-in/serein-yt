@@ -975,6 +975,77 @@ img {
   fill: currentColor;
 }
 
+.watch__pin {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    transform 120ms var(--ease);
+}
+
+.watch__pin:hover {
+  color: var(--accent);
+}
+
+.moments:empty {
+  display: none;
+}
+
+.moment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.moment__seek {
+  display: inline-flex;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moment__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.moment__label {
+  color: var(--text-2);
+}
+
+.moment__remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.moment__remove:hover {
+  color: var(--text-1);
+}
+
 .watch__meta {
   margin: 0;
   font-size: 15px;

@@ -19,6 +19,9 @@ import {
   readOpened,
   readSaved,
   readTheme,
+  readMoments,
+  addMoment,
+  removeMoment,
   readRate,
   setRate,
   readWatchLater,
@@ -332,6 +335,7 @@ async function renderWatch(gen: number, id: string) {
       video ? resumePoint(video.id) : undefined,
       video ? isWatchLater(video.id) : false,
       readRate(),
+      readMoments(id),
     );
     if (video) attachPlayer(video.id);
   };
@@ -466,6 +470,7 @@ let player: {
   ready: boolean;
   pendingSeek?: number;
   pendingRate?: number;
+  position?: number;
 } | null = null;
 
 /** Asks the embed to report its progress. It answers with infoDelivery messages. */
@@ -509,6 +514,17 @@ function sendRate(rate: number) {
   else player.pendingRate = rate;
 }
 
+function watchVideo() {
+  const id = decodeURIComponent(location.pathname.slice('/watch/'.length));
+  return findVideo(id) ?? readSaved('v:' + id)?.items[0];
+}
+
+/** Repaint only the pin list; the iframe must stay where it is. */
+function repaintMoments(video: Video) {
+  const host = document.getElementById('moments');
+  if (host) host.innerHTML = views.momentRows(readMoments(video.id), video);
+}
+
 /** Highlight the chapter the player is in without repainting the iframe. */
 function paintActiveChapter(seconds: number) {
   const buttons = document.querySelectorAll<HTMLElement>('.chapter');
@@ -546,7 +562,10 @@ window.addEventListener('message', (event) => {
     postPlayer(seekCommand(at));
   }
   const progress = readProgress(data);
-  if (progress) paintActiveChapter(progress.position);
+  if (progress) {
+    player.position = progress.position;
+    paintActiveChapter(progress.position);
+  }
   // The player reports several times a second; storage does not need that.
   if (!progress || Date.now() - player.savedAt < 5000) return;
   player.savedAt = Date.now();
@@ -649,6 +668,33 @@ main.addEventListener('click', (event) => {
     target.classList.toggle('is-saved', nowSaved);
     const text = target.querySelector('.watch__save-label');
     if (text) text.textContent = label;
+    return;
+  }
+
+  if (action === 'pin') {
+    const video = watchVideo();
+    if (!video) return;
+    const seconds = player?.position ?? resumePoint(video.id) ?? 0;
+    addMoment(video.id, seconds);
+    repaintMoments(video);
+    return;
+  }
+
+  if (action === 'seek-moment') {
+    const seconds = Number(target.dataset.seconds);
+    if (Number.isFinite(seconds)) {
+      seekPlayer(seconds);
+      paintActiveChapter(seconds);
+    }
+    return;
+  }
+
+  if (action === 'unpin') {
+    const video = watchVideo();
+    const at = Number(target.dataset.at);
+    if (!video || !Number.isFinite(at)) return;
+    removeMoment(video.id, at);
+    repaintMoments(video);
     return;
   }
 

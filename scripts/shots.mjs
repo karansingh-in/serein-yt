@@ -12,6 +12,7 @@ const sizes = [
 const screens = [
   ['home', '/'],
   ['watch', '/watch/fixture-01'],
+  ['watch-pins', '/watch/fixture-01'],
   ['channel', '/channel/fixture-example-academy'],
   ['search', '/search?q=photosynthesis'],
   ['community', '/community'],
@@ -44,6 +45,15 @@ await withBrowser(async (browser) => {
       const page = await context.newPage();
       for (const [screenName, path] of screens) {
         await page.goto(BASE + path, { waitUntil: 'networkidle' });
+        if (screenName === 'watch-pins') {
+          await page.evaluate(() => {
+            localStorage.setItem(
+              'serein:v1:moments:fixture-01',
+              JSON.stringify([{ videoId: 'fixture-01', seconds: 1200, at: Date.now() }]),
+            );
+          });
+          await page.reload({ waitUntil: 'networkidle' });
+        }
         if (screenName === 'install-guide') await page.locator('#install').click();
         if (screenName === 'cozy') await page.locator('#free').click();
         // walk the page so lazy thumbnails load before the full-page capture

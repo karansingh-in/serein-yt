@@ -45,6 +45,9 @@ const REFRESH = 'serein:refresh:';
 const HISTORY = 'serein:history';
 const WATCHLATER = 'serein:v1:watchlater';
 const RATE = 'serein:rate';
+const MOMENTS = CACHE + 'moments:';
+
+export type Moment = { videoId: string; seconds: number; at: number };
 
 export function readCache(topicId: string): TopicState | null {
   try {
@@ -161,6 +164,36 @@ export function setRate(rate: number) {
     localStorage.setItem(RATE, String([1, 1.25, 1.5].includes(rate) ? rate : 1));
   } catch {
     // storage blocked or full; this visit still works
+  }
+}
+
+/** Timestamp pins inside one lecture, no text, capped so storage stays small. */
+export function readMoments(id: string): Moment[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MOMENTS + id) ?? '[]');
+    return Array.isArray(raw) ? (raw as Moment[]).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addMoment(id: string, seconds: number) {
+  const at = Date.now();
+  const next = [{ videoId: id, seconds: Math.max(0, Math.floor(seconds)), at }, ...readMoments(id)];
+  try {
+    localStorage.setItem(MOMENTS + id, JSON.stringify(next.slice(0, 20)));
+  } catch {
+    // storage blocked or full
+  }
+  return at;
+}
+
+export function removeMoment(id: string, at: number) {
+  try {
+    const next = readMoments(id).filter((moment) => moment.at !== at);
+    localStorage.setItem(MOMENTS + id, JSON.stringify(next));
+  } catch {
+    // storage blocked or full
   }
 }
 

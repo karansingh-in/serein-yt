@@ -3,7 +3,7 @@ import type { Video } from '../api/filters';
 import { app, canRefresh, readTheme } from './api';
 import { parseChapters } from './chapters';
 import { RATES } from './progress';
-import type { CommunityLink, HistoryEntry, TopicState } from './api';
+import type { CommunityLink, HistoryEntry, Moment, TopicState } from './api';
 
 export type State = {
   store: Map<string, TopicState>;
@@ -221,12 +221,32 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
     </div>`;
 }
 
+export function momentRows(pins: Moment[], video: Video) {
+  const chapters = parseChapters(video.description, video.durationSec);
+  return pins
+    .map((pin) => {
+      const chapter = chapters.reduce<typeof chapters[number] | undefined>(
+        (found, item) => (item.seconds <= pin.seconds ? item : found),
+        undefined,
+      );
+      return `<div class="moment">
+          <button class="moment__seek" type="button" data-action="seek-moment" data-seconds="${pin.seconds}">
+            <span class="moment__time">${clock(pin.seconds)}</span>
+            ${chapter ? `<span class="moment__label">${esc(chapter.label)}</span>` : ''}
+          </button>
+          <button class="moment__remove" type="button" data-action="unpin" data-at="${pin.at}" aria-label="Remove pinned moment">Remove</button>
+        </div>`;
+    })
+    .join('');
+}
+
 export function watch(
   video: Video | null,
   notFound: boolean,
   startAt?: number,
   saved = false,
   rate = 1,
+  pins: Moment[] = [],
 ) {
   if (!video) {
     return `<div class="view page">
@@ -283,6 +303,7 @@ export function watch(
       </div>
       ${speed}
       ${chapterRow}
+      <div class="moments" id="moments">${momentRows(pins, video)}</div>
       ${
         startAt
           ? `<p class="note watch__resume" role="status">Resuming at ${clock(startAt)}.</p>`
@@ -304,6 +325,7 @@ export function watch(
             </svg>
             <span class="watch__save-label">${saved ? 'Saved — tap to remove' : 'areh kya mst video h, save kro isko'}</span>
           </button>
+          <button class="watch__pin" type="button" data-action="pin" title="Pin the current moment">Pin this moment</button>
           <button class="btn" type="button" data-action="maximize" aria-pressed="false">bda kro video</button>
         </div>
       </div>

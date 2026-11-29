@@ -118,6 +118,48 @@ await withBrowser(async (browser) => {
     'playback speed did not survive a reload',
   );
 
+  // pins remember a moment and seek back to it without repainting the player
+  const report = (seconds) =>
+    page.evaluate((at) => {
+      const frame = document.querySelector('.stage iframe');
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: JSON.stringify({
+            event: 'infoDelivery',
+            info: { currentTime: at, duration: 3600 },
+          }),
+          origin: 'https://www.youtube-nocookie.com',
+          source: frame.contentWindow,
+        }),
+      );
+    }, seconds);
+  await report(1200);
+  await page.locator('.watch__pin').click();
+  check((await page.locator('.moment').count()) === 1, 'pinning a moment did not add a row');
+  check(
+    (await page.locator('.moment').innerText()).includes('20:00'),
+    'the pinned moment shows the wrong time',
+  );
+  await report(0);
+  await page.locator('.moment__seek').click();
+  check(
+    (await page.locator('.chapter.is-active .chapter__label').innerText()) ===
+      'Hanging mass and pulley',
+    'seeking to a pin did not move the chapter marker',
+  );
+  await page.locator('.moment__remove').click();
+  check((await page.locator('.moment').count()) === 0, 'remove did not clear the pin');
+  await page.evaluate((id) => {
+    const pins = Array.from({ length: 21 }, (_, index) => ({
+      videoId: id,
+      seconds: index * 10,
+      at: Date.now() - index * 1000,
+    }));
+    localStorage.setItem(`serein:v1:moments:${id}`, JSON.stringify(pins));
+  }, page.url().split('/watch/')[1]);
+  await page.reload({ waitUntil: 'networkidle' });
+  check((await page.locator('.moment').count()) === 20, 'the pin cap did not hold');
+
   // maximize fills the window without covering the player, Escape restores the page
   const before = await page.locator('.stage').boundingBox();
   await page.getByRole('button', { name: 'bda kro video' }).click();

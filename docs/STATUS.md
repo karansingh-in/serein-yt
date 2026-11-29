@@ -433,6 +433,28 @@ change. `scripts/smoke.mjs` presses a card and requires a non-`none` computed tr
 Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots` 78
 files. Short design: `docs/superpowers/specs/2026-11-29-tap-feedback-design.md`.
 
+## Speed and moment pins (2026-11-29)
+
+Owner asked for remembered playback speed and timestamp pins, built together.
+
+- `src/progress.ts`: `speedCommand(rate)` and `normalizeRate(value)` are pure and covered
+  by two new unit tests; only 1, 1.25 and 1.5 are accepted.
+- `src/api.ts`: `readRate`/`setRate` under `serein:rate`; `readMoments`/`addMoment`/
+  `removeMoment` under `serein:v1:moments:<id>`, capped at 20 and read-capped too so an
+  overfilled store cannot break Watch.
+- `src/views.ts`: a 1× / 1.25× / 1.5× control under the player, a "Pin this moment" action,
+  and a pin list showing the time plus the chapter name when one covers it. Both are
+  hidden in the maximised stage.
+- `src/main.ts`: the rate is queued until the player answers the handshake, then sent on
+  every video and on a tap. A pin uses the last reported position, falling back to the
+  resume point or 0; seeking from a pin reuses `seekTo` and moves the chapter marker.
+  Fixed `setMaximized()` resetting the label to "Maximize" on exit.
+- SPEC §7 now records `setPlaybackRate` on the same widget channel. PROPOSALS marks
+  speed and Saved as built.
+
+Checks: typecheck clean, tests 42/42, `lint:design` passes, `smoke` passes, `shots` 84
+files. Screenshot: `docs/screens/watch-pins-ipad-landscape-light.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -471,6 +493,8 @@ files. Short design: `docs/superpowers/specs/2026-11-29-tap-feedback-design.md`.
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Added remembered playback speed and timestamp pins inside lectures, plus
+  the maximize-label fix; 2 new unit tests and watch screenshots.
 - 2026-11-29 — Added a short squish-and-tilt press state to every control and card,
   with reduced-motion opt-out and a smoke assertion.
 - 2026-11-29 — Built Saved lectures, the fixed daily line, "bda kro video", the cozy
