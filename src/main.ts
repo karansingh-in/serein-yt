@@ -367,12 +367,18 @@ function setMaximized(on: boolean) {
 }
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com';
-let player: { id: string; frame: HTMLIFrameElement; savedAt: number } | null = null;
+let player: {
+  id: string;
+  frame: HTMLIFrameElement;
+  savedAt: number;
+  ready: boolean;
+  pendingSeek?: number;
+} | null = null;
 
 /** Asks the embed to report its progress. It answers with infoDelivery messages. */
 function attachPlayer(id: string) {
   const frame = document.querySelector<HTMLIFrameElement>('.stage iframe');
-  player = frame ? { id, frame, savedAt: 0 } : null;
+  player = frame ? { id, frame, savedAt: 0, ready: false } : null;
   if (!frame) return;
   const listen = () => {
     frame.contentWindow?.postMessage(
@@ -382,6 +388,36 @@ function attachPlayer(id: string) {
   };
   frame.addEventListener('load', listen, { once: true });
   listen();
+}
+
+function postPlayer(payload: unknown) {
+  player?.frame.contentWindow?.postMessage(JSON.stringify(payload), YT_ORIGIN);
+}
+
+/** Same widget channel as the listening handshake, with the official seekTo command. */
+const seekCommand = (seconds: number) => ({
+  event: 'command',
+  id: 1,
+  channel: 'widget',
+  func: 'seekTo',
+  args: [seconds, true],
+});
+
+/** Queued until the embed answers the handshake, so an early tap is not lost. */
+function seekPlayer(seconds: number) {
+  if (!player) return;
+  if (player.ready) postPlayer(seekCommand(seconds));
+  else player.pendingSeek = seconds;
+}
+
+/** Highlight the chapter the player is in without repainting the iframe. */
+function paintActiveChapter(seconds: number) {
+  const buttons = document.querySelectorAll<HTMLElement>('.chapter');
+  let active = -1;
+  buttons.forEach((button, index) => {
+    if (Number(button.dataset.seconds) <= seconds + 0.5) active = index;
+  });
+  buttons.forEach((button, index) => button.classList.toggle('is-active', index === active));
 }
 
 function resumePoint(id: string) {
@@ -399,7 +435,14 @@ window.addEventListener('message', (event) => {
   } catch {
     return;
   }
+  player.ready = true;
+  if (player.pendingSeek !== undefined) {
+    const at = player.pendingSeek;
+    player.pendingSeek = undefined;
+    postPlayer(seekCommand(at));
+  }
   const progress = readProgress(data);
+  if (progress) paintActiveChapter(progress.position);
   // The player reports several times a second; storage does not need that.
   if (!progress || Date.now() - player.savedAt < 5000) return;
   player.savedAt = Date.now();
@@ -488,6 +531,14 @@ main.addEventListener('click', (event) => {
   if (action === 'theme') {
     setTheme(target.dataset.theme as ThemeChoice);
     main.innerHTML = views.settings();
+    return;
+  }
+
+  if (action === 'chapter') {
+    const seconds = Number(target.dataset.seconds);
+    if (!Number.isFinite(seconds)) return;
+    seekPlayer(seconds);
+    paintActiveChapter(seconds);
     return;
   }
 

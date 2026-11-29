@@ -1,6 +1,7 @@
 import { interleave } from '../api/filters';
 import type { Video } from '../api/filters';
 import { app, canRefresh, readTheme } from './api';
+import { parseChapters } from './chapters';
 import type { CommunityLink, HistoryEntry, TopicState } from './api';
 
 export type State = {
@@ -257,6 +258,19 @@ export function watch(video: Video | null, notFound: boolean, startAt?: number) 
     ? `<a class="watch__channel" href="/channel/${encodeURIComponent(video.channelId)}" data-link>${esc(video.channel)}</a>`
     : esc(video.channel);
   const rest = [minutes(video.durationSec), ago(video.publishedAt)].filter(Boolean).join(', ');
+  const chapters = parseChapters(video.description, video.durationSec);
+  const chapterRow = chapters.length
+    ? `<div class="chapters" role="group" aria-label="Chapters">
+        ${chapters
+          .map(
+            (chapter, index) => `<button class="chapter${index === 0 ? ' is-active' : ''}" type="button" data-action="chapter" data-seconds="${chapter.seconds}">
+              <span class="chapter__time">${clock(chapter.seconds)}</span>
+              <span class="chapter__label">${esc(chapter.label)}</span>
+            </button>`,
+          )
+          .join('')}
+      </div>`
+    : '';
 
   return `<div class="view watch" id="watch">
       <a class="back" href="/" data-link>Back</a>
@@ -268,6 +282,7 @@ export function watch(video: Video | null, notFound: boolean, startAt?: number) 
           allow="autoplay; fullscreen; picture-in-picture"
           allowfullscreen></iframe>
       </div>
+      ${chapterRow}
       ${
         startAt
           ? `<p class="note watch__resume" role="status">Resuming at ${clock(startAt)}.</p>`

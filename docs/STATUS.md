@@ -322,6 +322,28 @@ Behaviour to note: while the window is **running**, it counts wall-clock time, s
 closing the browser without pausing lets it drain. Pause before leaving if you
 want to keep the remainder for later.
 
+## Chapter buttons on the watch screen (2026-11-29)
+
+Owner asked for YouTube-style chapters that jump to a point in the video.
+
+- `src/chapters.ts` (new, pure) reads timestamp lines from the description the API
+  already returns (`12:34 Topic`, `1:02:03 Topic`). Anchored to line starts, so prose
+  like "see 2:30" is ignored; needs at least two chapters, caps at 30, drops times
+  past the video's end. No extra API call and no unofficial endpoint.
+- `src/views.ts` renders a horizontal row of chapter pills below the player, outside
+  the iframe. The current chapter is highlighted as the player reports progress,
+  and the row is hidden in the maximized stage.
+- `src/main.ts` sends the official IFrame `seekTo` command through the same
+  postMessage channel as the existing `listening` handshake, with `id`/`channel`
+  matching it. A tap before the player is ready is queued and sent on the first
+  player message. The player's own controls, ads and branding are untouched.
+- `fixtures/videos.json`: fixture-01's description now contains four timestamp
+  lines, so screenshots and smoke have a real chapter list.
+- Smoke checks four pills, a tap moving the active marker; 5 parser tests added.
+
+Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots`
+58 files. Build: JS 10.96 kB gzip, CSS 4.21 kB.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -349,8 +371,14 @@ want to keep the remainder for later.
 - The `free=1` bypass was proven against mocked API responses, not a live YouTube
   search for a blocked title (that would spend real quota). The storage, reset and
   cross-tab behaviour was proven in Chromium, not on the iPad.
+- Chapter parsing and the active marker are proven in Chromium, but an actual
+  `seekTo` landing at the right frame cannot be checked here: the player domain
+  is blocked on this machine. Only videos whose description contains timestamp
+  lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Added chapter pills on the watch screen, parsed from description
+  timestamps and driven by the official embed's seekTo command; 5 new tests.
 - 2026-11-29 — Added the daily 40-minute unrestricted window: bar toggle, persisted
   wall-clock state with midnight reset, `free=1` blocklist bypass on search and deep
   links, 6 new tests, smoke and regenerated shots.

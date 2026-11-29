@@ -78,6 +78,17 @@ await withBrowser(async (browser) => {
   });
   check(savedPosition === 720, `the player's position was not saved (${savedPosition})`);
 
+  // chapter buttons come from the description and move the marker when tapped
+  await page.goto(BASE + '/watch/fixture-01', { waitUntil: 'networkidle' });
+  const chapterCount = await page.locator('.chapter').count();
+  check(chapterCount === 4, `watch screen showed ${chapterCount} chapters, expected 4`);
+  await page.locator('.chapter').nth(2).click();
+  const activeChapter = await page.locator('.chapter.is-active .chapter__label').innerText();
+  check(
+    activeChapter === 'Hanging mass and pulley',
+    `tapping a chapter did not move the marker (${activeChapter})`,
+  );
+
   // maximize fills the window without covering the player, Escape restores the page
   const before = await page.locator('.stage').boundingBox();
   await page.getByRole('button', { name: 'Maximize' }).click();
@@ -100,7 +111,7 @@ await withBrowser(async (browser) => {
     'Escape did not leave the maximized player',
   );
 
-  await page.goBack();
+  await page.goto(BASE + '/?topic=zoology', { waitUntil: 'networkidle' });
   await page.waitForURL(/topic=zoology/);
   const seen = await page.locator('.card.is-seen').count();
   check(seen > 0, 'opened video was not dimmed in the feed');

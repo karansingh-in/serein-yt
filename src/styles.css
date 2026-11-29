@@ -680,6 +680,57 @@ img {
   border: 0;
 }
 
+.chapters {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.chapter {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 260px;
+  padding: 7px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.chapter:hover {
+  color: var(--text-1);
+  border-color: var(--text-2);
+}
+
+.chapter.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chapter__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.chapter__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .watch__title {
   margin: 28px 0 0;
   font-size: 36px;
@@ -818,6 +869,7 @@ html.is-locked {
   justify-content: flex-end;
 }
 
+.watch.is-max .chapters,
 .watch.is-max .watch__meta,
 .watch.is-max .back,
 .watch.is-max .watch__title,
