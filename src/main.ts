@@ -1,5 +1,5 @@
 import './styles.css';
-import { hasPhrase, hasPrefix } from '../api/filters';
+import { studyAllowed } from '../api/filters';
 import type { Video } from '../api/filters';
 import {
   app,
@@ -45,14 +45,12 @@ const themeToggle = document.getElementById('theme-toggle');
 const freeButton = document.getElementById('free') as HTMLButtonElement | null;
 const freeTime = document.getElementById('free-time');
 
-/** The same rule the API uses, so a paused window hides blocked rows at once. */
-function isBlocked(video: Video) {
-  return (app.blocked ?? []).some((phrase) =>
-    phrase.length <= 2 ? hasPrefix(video.title, phrase) : hasPhrase(video.title, phrase),
-  );
+/** The same rule the API uses, so a paused window hides every non-study row at once. */
+function isRestricted(video: Video) {
+  return !studyAllowed(video, app.channels ?? [], app.study ?? [], app.blocked ?? []);
 }
 
-const visible = (items: Video[]) => (freeAllowed() ? items : items.filter((v) => !isBlocked(v)));
+const visible = (items: Video[]) => (freeAllowed() ? items : items.filter((v) => !isRestricted(v)));
 
 /** A short, local-only celebration when the daily window starts. */
 function sparkle() {
@@ -298,7 +296,13 @@ async function renderHome(gen: number, activeId: string | null) {
 
   const paint = () => {
     if (gen !== generation) return;
-    main.innerHTML = views.home(state, activeId, readHistory());
+    const safe = {
+      ...state,
+      store: new Map(
+        [...state.store].map(([id, entry]) => [id, { ...entry, items: visible(entry.items) }]),
+      ),
+    };
+    main.innerHTML = views.home(safe, activeId, readHistory());
     if (main.querySelector('.grid')) consumeFresh();
     revealActiveTab();
   };
@@ -318,11 +322,11 @@ async function renderHome(gen: number, activeId: string | null) {
 async function renderWatch(gen: number, id: string) {
   const free = freeAllowed();
   let video = findVideo(id);
-  if (video && !free && isBlocked(video)) video = undefined;
+  if (video && !free && isRestricted(video)) video = undefined;
   let stored = false;
   if (!video) {
     const saved = readSaved('v:' + id);
-    if (saved?.items[0] && (free || !isBlocked(saved.items[0]))) {
+    if (saved?.items[0] && (free || !isRestricted(saved.items[0]))) {
       video = saved.items[0];
       stored = true;
       remember([video]);
@@ -420,26 +424,32 @@ function renderSearch(gen: number, url: URL) {
 }
 
 async function renderChannel(gen: number, id: string) {
-  const key = `channel:${id}`;
-  let cached = channels.get(id);
+  const free = freeAllowed();
+  const key = `channel:${id}\n${free ? 'free' : 'safe'}`;
+  let cached = channels.get(key);
   if (!cached) {
     const saved = readSaved<ChannelState>(key);
     if (saved) {
       cached = saved;
-      channels.set(id, saved);
-      remember(saved.items);
+      channels.set(key, saved);
+      remember(visible(saved.items));
     }
   }
-  main.innerHTML = views.channel(state, cached?.title ?? '', cached?.items ?? [], !cached);
+  main.innerHTML = views.channel(
+    state,
+    cached?.title ?? '',
+    visible(cached?.items ?? []),
+    !cached,
+  );
   if (cached) return;
 
   try {
-    const data = await fetchChannel(id);
-    channels.set(id, data);
+    const data = await fetchChannel(id, free);
+    channels.set(key, data);
     writeSaved(key, data);
-    remember(data.items);
+    remember(visible(data.items));
     if (gen !== generation) return;
-    main.innerHTML = views.channel(state, data.title, data.items, false);
+    main.innerHTML = views.channel(state, data.title, visible(data.items), false);
   } catch {
     if (gen !== generation) return;
     main.innerHTML = `<div class="view page">
@@ -615,7 +625,7 @@ function render() {
   }
 
   if (path === '/saved') {
-    main.innerHTML = views.saved(state, readWatchLater(), isBlocked);
+    main.innerHTML = views.saved(state, readWatchLater(), isRestricted);
     revealActiveTab();
     return;
   }

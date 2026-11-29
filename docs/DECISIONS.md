@@ -49,3 +49,11 @@ Record every dependency, deviation from SPEC.md, and adjusted design token, with
 - **Feed refresh button** in the tab row. It refreshes the visible topic, or all topics on All, and respects the existing 60-minute cooldown per topic; when everything is on cooldown it says so instead of pretending. A full refresh is six `search.list` calls (600 units).
 - **Community tab** next to the subjects, linking r/neetug, r/jeeneetards, r/neetards and r/neetprep in a new tab. Links live in `config/app.json` → `community`.
 - **Layout widened to YouTube's shape**: bar is a 3-column grid (wordmark left, search centred at up to 620px, settings right), page max width 1600px with 40px side padding, grid gaps tightened to 44/24, and a fourth column at 1400px+. No shadows or gradients were added.
+
+## Study-only gate (2026-11-30)
+
+- **One shared predicate, `studyAllowed` in `api/filters.ts`.** Outside the 40-minute window a video needs an allowlisted study channel or a study phrase in its title or description, and never a blocked title. Reason: the feed was already channel-scoped, but search, channel pages and deep links only dropped the blocked list, so a search could surface anything embeddable. Server and client call the same function so the rule cannot drift.
+- **`free=1` lifts the channel, keyword and blocked gates; it does not lift embeddability.** Reason: the window is the owner's stated exception, and a video that cannot play still cannot play.
+- **Cached answers carry the free state** in the search and channel saved-cache keys, and the channel memory map is keyed the same way. Reason: a window's answer must never serve normal browsing.
+- **Fixture descriptions gained a subject prefix** (`NEET physics. …`). Reason: the client gate also runs over the no-key fallback, so without a study phrase every fixture row vanished from smoke and screenshots. The fixtures stay clearly labelled sample data.
+- **No new control or dependency.** The gate is invisible; the existing 40-minute button is the only switch.

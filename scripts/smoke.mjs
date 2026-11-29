@@ -584,6 +584,49 @@ await withBrowser(async (browser) => {
     'save button did not unsave the video',
   );
 
+  // the study gate hides non-study answers everywhere until the window is on
+  const gateContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const gatePage = await gateContext.newPage();
+  await gatePage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await gatePage.evaluate(() => {
+    const video = {
+      id: 'nonstudy',
+      title: 'Cricket highlights',
+      channel: 'Sports TV',
+      channelId: 'sports-tv',
+      description: 'A match recap.',
+      thumbnail: '',
+      durationSec: 3600,
+      publishedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(
+      'serein:v1:saved:v:nonstudy',
+      JSON.stringify({ items: [video], fetchedAt: Date.now(), source: 'api' }),
+    );
+    localStorage.setItem(
+      'serein:v1:saved:search:relevance\ncricketprobe\nsafe',
+      JSON.stringify({ items: [video], fetchedAt: Date.now(), source: 'api' }),
+    );
+  });
+  await gatePage.goto(BASE + '/watch/nonstudy', { waitUntil: 'networkidle' });
+  check(
+    (await gatePage.locator('.empty').innerText()).includes("can't play here"),
+    'a non-study deep link played with the window off',
+  );
+  await gatePage.locator('#free').click();
+  await gatePage.goto(BASE + '/watch/nonstudy', { waitUntil: 'networkidle' });
+  check(
+    (await gatePage.locator('.watch__title').count()) === 1,
+    'the unrestricted window did not unlock the non-study deep link',
+  );
+  await gatePage.locator('#free').click();
+  await gatePage.goto(BASE + '/search?q=cricketprobe', { waitUntil: 'networkidle' });
+  check(
+    (await gatePage.locator('.row', { hasText: 'Cricket highlights' }).count()) === 0,
+    'a cached non-study search row leaked into normal browsing',
+  );
+  await gateContext.close();
+
   // starting the window turns on the cozy mood and a local-only sparkle burst
   check(
     (await page.evaluate(() => document.documentElement.dataset.mood)) === undefined,

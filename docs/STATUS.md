@@ -3,7 +3,8 @@
 Update at the end of every session. Loaded automatically each session.
 
 ## Current phase
-Phases 1–4C built. Daily 40-minute window and Home Screen shortcut added (2026-11-29).
+Phases 1–4C built. Daily 40-minute window, Home Screen shortcut, speed, pins and the
+study-only gate added (2026-11-30).
 
 ## Done
 - **Phase 1 — shell and look.** Vite + vanilla TS, one stylesheet with the SPEC §5.1 tokens,
@@ -455,6 +456,32 @@ Owner asked for remembered playback speed and timestamp pins, built together.
 Checks: typecheck clean, tests 42/42, `lint:design` passes, `smoke` passes, `shots` 84
 files. Screenshot: `docs/screens/watch-pins-ipad-landscape-light.png`.
 
+## Study-only gate (2026-11-30)
+
+Owner asked for everything except study / NEET / PW / test-series content to be blocked,
+with the 40-minute window as the only exception.
+
+- `config/app.json`: new `study` phrase list (neet, jee, ug, pw, physics wallah, test
+  series, mock test, practice test, question paper, previous year, the six subjects).
+- `api/filters.ts`: one predicate, `studyAllowed(video, channels, study, blocked)` — a
+  blocked title always fails; otherwise an allowlisted channel or a study phrase in the
+  title or description passes. Unit-tested (5 cases).
+- `api/videos.ts`: applies it to search, channel pages and single-video deep links, and to
+  the topic feed's blocked part; `free=1` lifts all three gates. `fetchChannel` takes the
+  free flag.
+- `src/main.ts`: `isRestricted` uses the same predicate; `visible()` now filters search,
+  channel, home and Saved rows, so cached answers from before the change cannot leak.
+  Channel cache keys (saved and in-memory) include the free state.
+- `fixtures/videos.json`: descriptions now start with the subject (`NEET physics. …`) so
+  the no-key fallback still passes the gate in smoke and screenshots.
+- SPEC §2 records the boundary and its honest limit: this cannot block YouTube outside
+  the app or the embed's own suggestion panel.
+- Smoke plants a non-study deep link and a cached non-study search row: both hidden with
+  the window off, the deep link playable once it starts.
+
+Checks: typecheck clean, tests 47/47, `lint:design` passes, `smoke` passes, `shots` 84
+files. No new control, colour or dependency; `lint:design` unchanged.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -487,12 +514,19 @@ files. Screenshot: `docs/screens/watch-pins-ipad-landscape-light.png`.
 - The `free=1` bypass was proven against mocked API responses, not a live YouTube
   search for a blocked title (that would spend real quota). The storage, reset and
   cross-tab behaviour was proven in Chromium, not on the iPad.
+- The study gate is proven on fixtures, planted rows and unit tests, not against a live
+  search: a real query would spend quota and the result depends on YouTube's index. The
+  phrase list is a heuristic; a study video whose title and description avoid every
+  phrase and whose channel is not allowlisted is still hidden until the window opens.
 - Chapter parsing and the active marker are proven in Chromium, but an actual
   `seekTo` landing at the right frame cannot be checked here: the player domain
   is blocked on this machine. Only videos whose description contains timestamp
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-30 — Added the study-only gate: one shared `studyAllowed` predicate, applied to
+  search, channel pages, deep links, cached rows and Saved; `free=1` lifts it; 5 new unit
+  tests, a smoke case and fixture subject prefixes.
 - 2026-11-29 — Added remembered playback speed and timestamp pins inside lectures, plus
   the maximize-label fix; 2 new unit tests and watch screenshots.
 - 2026-11-29 — Added a short squish-and-tilt press state to every control and card,

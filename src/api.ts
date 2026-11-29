@@ -12,7 +12,9 @@ export type Limits = {
 
 export const app = appConfig as unknown as {
   appName: string;
+  channels?: string[];
   blocked?: string[];
+  study?: string[];
   topics: Topic[];
   community: CommunityLink[];
   resources: CommunityLink[];
@@ -126,8 +128,8 @@ export const fetchSearch = (
   return request(params);
 };
 
-export const fetchChannel = (id: string) =>
-  request({ channel: id }) as Promise<ChannelState>;
+export const fetchChannel = (id: string, free = false) =>
+  request(free ? { channel: id, free: '1' } : { channel: id }) as Promise<ChannelState>;
 
 export const fetchVideo = (id: string, free = false) =>
   request(free ? { v: id, free: '1' } : { v: id });
