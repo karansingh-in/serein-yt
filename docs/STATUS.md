@@ -485,6 +485,13 @@ study phrase or asks for a one-shot lecture (`one shot`, `oneshot`, `one-shot`);
 blocked list still drops titles. The study list also gained syllabus words (gravity,
 kinematics, thermodynamics, optics, electrostatics, calculus, genetics…), and cached
 search keys moved to `search:v2:` so answers fetched under the old rule are ignored.
+Search requests also carry an ignored `gate=2` parameter, which keeps the CDN from
+serving answers fetched under the old rule for an hour.
+
+Verified live after deploy (`index-BqTDrGsJ.js`): `q=gravity&gate=2` returns 20 rows
+instead of 3. YouTube's relevance mixes music and entertainment with "gravity" in the
+title, so `gravity physics` or `gravity neet` gives a tighter list; the blocked list does
+not catch those, and no rule can without judging the result again.
 
 Checks: typecheck clean, tests 52/52, `lint:design` passes, `smoke` passes, `shots` 84
 files. No new control, colour or dependency; `lint:design` unchanged.
