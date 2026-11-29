@@ -149,6 +149,104 @@ img {
   gap: 14px;
 }
 
+.install-guide {
+  border-top: 1px solid var(--hairline);
+  background: var(--bg);
+}
+
+.install-guide[hidden],
+.install-guide__status[hidden] {
+  display: none;
+}
+
+.install-guide__inner {
+  max-width: var(--max);
+  margin-inline: auto;
+  padding: 16px var(--pad);
+}
+
+.install-guide__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.install-guide__steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install-guide__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.install-guide__step + .install-guide__step {
+  margin-top: 8px;
+}
+
+.install-guide__step svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+
+.install-guide__step strong {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.install-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.install-guide__share {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 120ms var(--ease);
+}
+
+.install-guide__share:hover {
+  opacity: 0.85;
+}
+
+.install-guide__close {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.install-guide__close:hover {
+  color: var(--text-1);
+}
+
+.install-guide__status {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
 .countdown {
   font-size: 13px;
   color: var(--text-2);

@@ -3,7 +3,7 @@
 Update at the end of every session. Loaded automatically each session.
 
 ## Current phase
-Phases 1–4C built. Daily 40-minute unrestricted window added (2026-11-29).
+Phases 1–4C built. Daily 40-minute window and Home Screen shortcut added (2026-11-29).
 
 ## Done
 - **Phase 1 — shell and look.** Vite + vanilla TS, one stylesheet with the SPEC §5.1 tokens,
@@ -344,6 +344,34 @@ Owner asked for YouTube-style chapters that jump to a point in the video.
 Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots`
 58 files. Build: JS 10.96 kB gzip, CSS 4.21 kB.
 
+## Home Screen shortcut (2026-11-29)
+
+Owner asked for a `+` that adds Serein to the iPad Home Screen. iOS gives web pages no
+install API, so the control guides the owner through Safari's Share → Add to Home Screen
+and opens the native share sheet when the OS offers it.
+
+- `index.html`: a plus icon button in the bar, hidden by default, and a plain guide panel
+  in the sticky header with the two steps, a sketch of Safari's Share button, a primary
+  "Open the Share sheet" action and a Close button.
+- `src/main.ts`: shows the button unless `navigator.standalone` or
+  `(display-mode: standalone)` says the app is already installed; toggles the panel,
+  moves focus to the Share action and back on close; Escape closes it. The Share action
+  calls `navigator.share({ title, url })`, ignores a cancelled sheet, and otherwise
+  copies the URL with an explanation of the manual path.
+- `src/styles.css`: hairline-bordered panel using tokens only, no backdrop, shadow or
+  gradient. Added `.icon-btn[hidden]` — the author `display: grid` was overriding the
+  browser's `hidden` rule, so an installed app still showed the button.
+- `scripts/smoke.mjs`: covers visibility in and out of standalone mode, the share
+  payload, focus in/out, Escape, the no-share clipboard fallback, and that the panel
+  sits below the wrapped bar at 390px. Also relaxed a pre-existing paused-time check
+  that demanded exactly 30:00 while a second can pass between planting the anchor and
+  clicking pause.
+- `scripts/shots.mjs`: captures the open panel at all three sizes in both themes.
+
+Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots` 66
+files. Build: JS 11.02 kB gzip, CSS 4.21 kB. Screenshot:
+`docs/screens/install-guide-phone-dark.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -368,6 +396,9 @@ Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `sho
   is proven with a synthetic message, but this machine blocks `youtube-nocookie.com`, so
   the real player has never answered here.
 - Accessibility beyond contrast: no axe pass was run (see `docs/DECISIONS.md`).
+- The native share sheet: the payload and the clipboard fallback are proven in Chromium,
+  but whether iOS includes "Add to Home Screen" in a web-share sheet cannot be checked
+  here. The written steps work regardless.
 - The `free=1` bypass was proven against mocked API responses, not a live YouTube
   search for a blocked title (that would spend real quota). The storage, reset and
   cross-tab behaviour was proven in Chromium, not on the iPad.
@@ -377,6 +408,8 @@ Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `sho
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Added a Home Screen shortcut: bar plus button, guide panel, native share
+  sheet with a clipboard fallback, hidden once installed.
 - 2026-11-29 — Added chapter pills on the watch screen, parsed from description
   timestamps and driven by the official embed's seekTo command; 5 new tests.
 - 2026-11-29 — Added the daily 40-minute unrestricted window: bar toggle, persisted

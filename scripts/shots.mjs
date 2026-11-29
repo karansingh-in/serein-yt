@@ -18,6 +18,7 @@ const screens = [
   ['resources', '/resources'],
   ['history', '/history'],
   ['settings', '/settings'],
+  ['install-guide', '/'],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -41,6 +42,7 @@ await withBrowser(async (browser) => {
       const page = await context.newPage();
       for (const [screenName, path] of screens) {
         await page.goto(BASE + path, { waitUntil: 'networkidle' });
+        if (screenName === 'install-guide') await page.locator('#install').click();
         // walk the page so lazy thumbnails load before the full-page capture
         await page.evaluate(async () => {
           const step = window.innerHeight;

@@ -86,6 +86,30 @@
           </button>
         </div>
       </div>
+      <div class="install-guide" id="install-guide" hidden>
+        <div class="install-guide__inner">
+          <p class="install-guide__title">Add Serein to your Home Screen</p>
+          <ol class="install-guide__steps">
+            <li class="install-guide__step">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M5.5 2.5h9v15h-9z" stroke="currentColor" stroke-width="1.5" />
+                <path d="M10 13V5.5M6.5 9 10 5.5 13.5 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Tap the Share button in Safari — a square with an arrow pointing up.</span>
+            </li>
+            <li class="install-guide__step">
+              <span>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</span>
+            </li>
+          </ol>
+          <div class="install-guide__actions">
+            <button class="install-guide__share" id="install-share" type="button">
+              Open the Share sheet
+            </button>
+            <button class="install-guide__close" id="install-close" type="button">Close</button>
+          </div>
+          <p class="install-guide__status" id="install-status" role="status" hidden></p>
+        </div>
+      </div>
     </header>
 
     <main id="main" tabindex="-1"></main>

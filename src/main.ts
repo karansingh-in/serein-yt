@@ -84,6 +84,51 @@ const installed =
 const installButton = document.getElementById('install') as HTMLButtonElement | null;
 if (!installed && installButton) installButton.hidden = false;
 
+const installGuide = document.getElementById('install-guide');
+const installShare = document.getElementById('install-share');
+const installClose = document.getElementById('install-close');
+const installStatus = document.getElementById('install-status');
+
+function setGuide(open: boolean) {
+  if (!installGuide || !installButton) return;
+  installGuide.hidden = !open;
+  installButton.setAttribute('aria-expanded', String(open));
+  if (open) installShare?.focus();
+  else installButton.focus();
+}
+
+installButton?.addEventListener('click', () => setGuide(installGuide?.hidden ?? false));
+installClose?.addEventListener('click', () => setGuide(false));
+
+installShare?.addEventListener('click', async () => {
+  const url = location.origin + '/';
+  const share = (
+    navigator as Navigator & { share?: (data: { title: string; url: string }) => Promise<void> }
+  ).share;
+  if (share) {
+    try {
+      await share.call(navigator, { title: app.appName, url });
+      return;
+    } catch (error) {
+      // Cancelling the sheet is not a failure worth a message.
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+  }
+  const note = (text: string) => {
+    if (!installStatus) return;
+    installStatus.textContent = text;
+    installStatus.hidden = false;
+  };
+  try {
+    await navigator.clipboard.writeText(url);
+    note(
+      `Link copied. In Safari, tap Share, then Add to Home Screen to put ${app.appName} on your Home Screen.`,
+    );
+  } catch {
+    note('Use the Share button in Safari, then tap Add to Home Screen.');
+  }
+});
+
 function updateCountdown() {
   if (!countdown) return;
   const target = Date.parse(`${app.exam.date}T00:00:00`);
@@ -600,7 +645,12 @@ main.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && document.querySelector('.watch.is-max')) setMaximized(false);
+  if (event.key !== 'Escape') return;
+  if (installGuide && !installGuide.hidden) {
+    setGuide(false);
+    return;
+  }
+  if (document.querySelector('.watch.is-max')) setMaximized(false);
 });
 
 form.addEventListener('submit', (event) => {

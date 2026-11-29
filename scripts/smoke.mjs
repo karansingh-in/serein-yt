@@ -323,8 +323,10 @@ await withBrowser(async (browser) => {
     })
     .catch(() => {});
   const afterReload = await page.locator('#free-time').innerText();
+  // A second can pass between planting the anchor and clicking pause; what matters is
+  // that the remaining time survived the reload rather than resetting to 40:00.
   check(
-    afterReload === '30:00',
+    afterReload === '30:00' || /^29:5\d$/.test(afterReload),
     `paused time did not survive a reload (showed ${afterReload})`,
   );
 
@@ -341,6 +343,83 @@ await withBrowser(async (browser) => {
     'Home Screen shortcut is still shown when already installed',
   );
   await installedContext.close();
+
+  // the guide explains the two steps and hands the URL to the native share sheet
+  await page.evaluate(() => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data) => {
+        window.__shared = data;
+      },
+    });
+  });
+  await page.locator('#install').click();
+  check(await page.locator('#install-guide').isVisible(), 'install guide did not open');
+  check(
+    (await page.locator('#install-guide').innerText()).includes('Add to Home Screen'),
+    'install guide has no Add to Home Screen instruction',
+  );
+  check(
+    await page.evaluate(() => document.activeElement?.id === 'install-share'),
+    'install guide did not focus the Share button',
+  );
+  await page.locator('#install-share').click();
+  const shared = await page.evaluate(() => window.__shared);
+  check(
+    shared?.url === new URL(BASE).origin + '/' && shared?.title === 'Serein',
+    `share sheet got the wrong payload: ${JSON.stringify(shared)}`,
+  );
+  await page.keyboard.press('Escape');
+  check(
+    !(await page.locator('#install-guide').isVisible()),
+    'Escape did not close the install guide',
+  );
+  check(
+    await page.evaluate(() => document.activeElement?.id === 'install'),
+    'closing the install guide did not return focus to the shortcut',
+  );
+
+  // with no share sheet, the link is copied and the manual path is spelled out
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.__copied = text;
+        },
+      },
+    });
+  });
+  await page.locator('#install').click();
+  await page.locator('#install-share').click();
+  check(
+    (await page.evaluate(() => window.__copied)) === new URL(BASE).origin + '/',
+    'the no-share fallback did not copy the link',
+  );
+  check(
+    (await page.locator('#install-status').innerText()).includes('Add to Home Screen'),
+    'the no-share fallback did not explain the manual path',
+  );
+  await page.locator('#install-close').click();
+  check(
+    !(await page.locator('#install-guide').isVisible()),
+    'Close did not dismiss the install guide',
+  );
+
+  // on a phone the panel sits below the wrapped bar, not over the search field
+  const narrowContext = await browser.newContext({ viewport: { width: 390, height: 820 } });
+  const narrow = await narrowContext.newPage();
+  await narrow.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await narrow.locator('#install').click();
+  const searchBox = await narrow.locator('.search').boundingBox();
+  const guideBox = await narrow.locator('#install-guide').boundingBox();
+  check(
+    Boolean(searchBox && guideBox && guideBox.y >= searchBox.y + searchBox.height - 1),
+    `the install guide covers the search field on a phone (${guideBox?.y} vs ${searchBox?.y})`,
+  );
+  await narrowContext.close();
 
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
