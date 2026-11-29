@@ -2,6 +2,7 @@ import { interleave } from '../api/filters';
 import type { Video } from '../api/filters';
 import { app, canRefresh, readTheme } from './api';
 import { parseChapters } from './chapters';
+import { RATES } from './progress';
 import type { CommunityLink, HistoryEntry, TopicState } from './api';
 
 export type State = {
@@ -225,6 +226,7 @@ export function watch(
   notFound: boolean,
   startAt?: number,
   saved = false,
+  rate = 1,
 ) {
   if (!video) {
     return `<div class="view page">
@@ -249,6 +251,12 @@ export function watch(
     ? `<a class="watch__channel" href="/channel/${encodeURIComponent(video.channelId)}" data-link>${esc(video.channel)}</a>`
     : esc(video.channel);
   const rest = [minutes(video.durationSec), ago(video.publishedAt)].filter(Boolean).join(', ');
+  const speed = `<div class="speed segmented" role="group" aria-label="Playback speed">
+      ${RATES.map(
+        (value) =>
+          `<button type="button" class="speed__btn" data-action="rate" data-rate="${value}" aria-pressed="${value === rate}">${value}×</button>`,
+      ).join('')}
+    </div>`;
   const chapters = parseChapters(video.description, video.durationSec);
   const chapterRow = chapters.length
     ? `<div class="chapters" role="group" aria-label="Chapters">
@@ -273,6 +281,7 @@ export function watch(
           allow="autoplay; fullscreen; picture-in-picture"
           allowfullscreen></iframe>
       </div>
+      ${speed}
       ${chapterRow}
       ${
         startAt

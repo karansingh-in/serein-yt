@@ -106,6 +106,18 @@ await withBrowser(async (browser) => {
     `tapping a chapter did not move the marker (${activeChapter})`,
   );
 
+  // playback speed is remembered and offered on every watch screen
+  await page.locator('.speed__btn[data-rate="1.25"]').click();
+  check(
+    (await page.evaluate(() => localStorage.getItem('serein:rate'))) === '1.25',
+    'playback speed was not saved',
+  );
+  await page.reload({ waitUntil: 'networkidle' });
+  check(
+    (await page.locator('.speed__btn[data-rate="1.25"]').getAttribute('aria-pressed')) === 'true',
+    'playback speed did not survive a reload',
+  );
+
   // maximize fills the window without covering the player, Escape restores the page
   const before = await page.locator('.stage').boundingBox();
   await page.getByRole('button', { name: 'bda kro video' }).click();
@@ -126,6 +138,10 @@ await withBrowser(async (browser) => {
   check(
     (await page.locator('.watch.is-max').count()) === 0,
     'Escape did not leave the maximized player',
+  );
+  check(
+    (await page.getByRole('button', { name: 'bda kro video' }).count()) === 1,
+    'leaving maximize lost the button label',
   );
 
   await page.goto(BASE + '/?topic=zoology', { waitUntil: 'networkidle' });

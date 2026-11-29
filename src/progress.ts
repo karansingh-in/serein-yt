@@ -28,3 +28,19 @@ export function readProgress(data: unknown): Progress | null {
 export function isFinished(progress: Progress): boolean {
   return progress.duration - progress.position <= END_GAP;
 }
+
+export const RATES = [1, 1.25, 1.5] as const;
+
+export function normalizeRate(value: unknown): number {
+  const rate = typeof value === 'number' ? value : Number(value);
+  return RATES.find((allowed) => allowed === rate) ?? 1;
+}
+
+/** Same widget channel as the listening handshake, with the official rate command. */
+export const speedCommand = (rate: number) => ({
+  event: 'command',
+  id: 1,
+  channel: 'widget',
+  func: 'setPlaybackRate',
+  args: [normalizeRate(rate)],
+});

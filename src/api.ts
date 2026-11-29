@@ -44,6 +44,7 @@ const OPENED = 'serein:opened';
 const REFRESH = 'serein:refresh:';
 const HISTORY = 'serein:history';
 const WATCHLATER = 'serein:v1:watchlater';
+const RATE = 'serein:rate';
 
 export function readCache(topicId: string): TopicState | null {
   try {
@@ -142,6 +143,24 @@ export function markOpened(id: string) {
     localStorage.setItem(OPENED, JSON.stringify(ids));
   } catch {
     // ignore
+  }
+}
+
+export function readRate(): number {
+  try {
+    const raw = localStorage.getItem(RATE);
+    const rate = raw === null ? 1 : Number(raw);
+    return [1, 1.25, 1.5].includes(rate) ? rate : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function setRate(rate: number) {
+  try {
+    localStorage.setItem(RATE, String([1, 1.25, 1.5].includes(rate) ? rate : 1));
+  } catch {
+    // storage blocked or full; this visit still works
   }
 }
 

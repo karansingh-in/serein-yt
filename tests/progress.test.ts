@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { isFinished, readProgress, resumeAt } from '../src/progress';
+import { isFinished, normalizeRate, readProgress, resumeAt, speedCommand } from '../src/progress';
+
+describe('playback rate', () => {
+  it('sends the official setPlaybackRate command on the widget channel', () => {
+    expect(speedCommand(1.25)).toEqual({
+      event: 'command',
+      id: 1,
+      channel: 'widget',
+      func: 'setPlaybackRate',
+      args: [1.25],
+    });
+  });
+
+  it('accepts only 1, 1.25 and 1.5', () => {
+    expect(normalizeRate('1.5')).toBe(1.5);
+    expect(normalizeRate(1.25)).toBe(1.25);
+    expect(normalizeRate(2)).toBe(1);
+    expect(normalizeRate(null)).toBe(1);
+  });
+});
 
 describe('resumeAt', () => {
   it('resumes a lecture that was left in the middle', () => {

@@ -1100,6 +1100,8 @@ html.is-locked {
 }
 
 .watch.is-max .chapters,
+.watch.is-max .speed,
+.watch.is-max .moments,
 .watch.is-max .watch__meta,
 .watch.is-max .back,
 .watch.is-max .watch__title,

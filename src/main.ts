@@ -19,6 +19,8 @@ import {
   readOpened,
   readSaved,
   readTheme,
+  readRate,
+  setRate,
   readWatchLater,
   isWatchLater,
   setTheme,
@@ -26,7 +28,7 @@ import {
   writeCache,
   writeSaved,
 } from './api';
-import { isFinished, readProgress, resumeAt } from './progress';
+import { isFinished, normalizeRate, readProgress, resumeAt, speedCommand } from './progress';
 import { freeAllowed, freeSeconds, toggleFree } from './timer';
 import type { ChannelState, ThemeChoice } from './api';
 import * as views from './views';
@@ -329,6 +331,7 @@ async function renderWatch(gen: number, id: string) {
       ready,
       video ? resumePoint(video.id) : undefined,
       video ? isWatchLater(video.id) : false,
+      readRate(),
     );
     if (video) attachPlayer(video.id);
   };
@@ -450,7 +453,7 @@ function setMaximized(on: boolean) {
   const button = watch.querySelector<HTMLButtonElement>('[data-action="maximize"]');
   if (button) {
     button.setAttribute('aria-pressed', String(on));
-    button.textContent = on ? 'Exit' : 'Maximize';
+    button.textContent = on ? 'Exit' : 'bda kro video';
     if (on) button.focus();
   }
 }
@@ -462,12 +465,13 @@ let player: {
   savedAt: number;
   ready: boolean;
   pendingSeek?: number;
+  pendingRate?: number;
 } | null = null;
 
 /** Asks the embed to report its progress. It answers with infoDelivery messages. */
 function attachPlayer(id: string) {
   const frame = document.querySelector<HTMLIFrameElement>('.stage iframe');
-  player = frame ? { id, frame, savedAt: 0, ready: false } : null;
+  player = frame ? { id, frame, savedAt: 0, ready: false, pendingRate: readRate() } : null;
   if (!frame) return;
   const listen = () => {
     frame.contentWindow?.postMessage(
@@ -499,6 +503,12 @@ function seekPlayer(seconds: number) {
   else player.pendingSeek = seconds;
 }
 
+function sendRate(rate: number) {
+  if (!player) return;
+  if (player.ready) postPlayer(speedCommand(rate));
+  else player.pendingRate = rate;
+}
+
 /** Highlight the chapter the player is in without repainting the iframe. */
 function paintActiveChapter(seconds: number) {
   const buttons = document.querySelectorAll<HTMLElement>('.chapter');
@@ -525,6 +535,11 @@ window.addEventListener('message', (event) => {
     return;
   }
   player.ready = true;
+  if (player.pendingRate !== undefined) {
+    const rate = player.pendingRate;
+    player.pendingRate = undefined;
+    postPlayer(speedCommand(rate));
+  }
   if (player.pendingSeek !== undefined) {
     const at = player.pendingSeek;
     player.pendingSeek = undefined;
@@ -634,6 +649,16 @@ main.addEventListener('click', (event) => {
     target.classList.toggle('is-saved', nowSaved);
     const text = target.querySelector('.watch__save-label');
     if (text) text.textContent = label;
+    return;
+  }
+
+  if (action === 'rate') {
+    const rate = normalizeRate(target.dataset.rate);
+    setRate(rate);
+    sendRate(rate);
+    document.querySelectorAll<HTMLElement>('.speed__btn').forEach((button) => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.rate) === rate));
+    });
     return;
   }
 
