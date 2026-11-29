@@ -161,6 +161,61 @@ img {
   color: var(--text-1);
 }
 
+.free {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.free:hover {
+  color: var(--text-1);
+  border-color: var(--text-2);
+}
+
+.free[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.free:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.free__play,
+.free__pause {
+  display: block;
+}
+
+.free__pause,
+.free[aria-pressed='true'] .free__play {
+  display: none;
+}
+
+.free[aria-pressed='true'] .free__pause {
+  display: block;
+}
+
+.free__time {
+  min-width: 38px;
+  text-align: center;
+}
+
 .icon-btn {
   display: grid;
   place-items: center;

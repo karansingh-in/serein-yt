@@ -256,6 +256,67 @@ await withBrowser(async (browser) => {
   await context.setOffline(false);
   offline = false;
 
+  // daily unrestricted window: counts only while running, survives a new tab and a reload
+  check(
+    (await page.locator('#free-time').innerText()) === '40:00',
+    'free window did not start at 40:00',
+  );
+  await page.locator('#free').click();
+  check(
+    (await page.locator('#free').getAttribute('aria-pressed')) === 'true',
+    'free window did not start',
+  );
+
+  const apiUrls = [];
+  const capture = (request) => apiUrls.push(request.url());
+  page.on('request', capture);
+  await page.goto(BASE + '/search?q=freewindowprobe', { waitUntil: 'networkidle' });
+  check(
+    apiUrls.some((url) => url.includes('q=freewindowprobe') && url.includes('free=1')),
+    'an unrestricted search did not ask the API to lift the blocklist',
+  );
+
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('serein:free') ?? '{}');
+    saved.since = Date.now() - 10 * 60_000;
+    localStorage.setItem('serein:free', JSON.stringify(saved));
+  });
+  const newTab = await context.newPage();
+  await newTab.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await newTab
+    .waitForFunction(() => document.querySelector('#free-time')?.textContent === '30:00', null, {
+      timeout: 5000,
+    })
+    .catch(() => {});
+  check(
+    (await newTab.locator('#free-time').innerText()) === '30:00',
+    'a new tab did not show the ten minutes already spent',
+  );
+  await newTab.close();
+
+  await page.locator('#free').click();
+  check(
+    (await page.locator('#free').getAttribute('aria-pressed')) === 'false',
+    'free window did not pause',
+  );
+  await page.goto(BASE + '/search?q=blockedagainprobe', { waitUntil: 'networkidle' });
+  check(
+    apiUrls.some((url) => url.includes('q=blockedagainprobe') && !url.includes('free=1')),
+    'a paused window still asked the API to lift the blocklist',
+  );
+  page.off('request', capture);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page
+    .waitForFunction(() => document.querySelector('#free-time')?.textContent === '30:00', null, {
+      timeout: 5000,
+    })
+    .catch(() => {});
+  const afterReload = await page.locator('#free-time').innerText();
+  check(
+    afterReload === '30:00',
+    `paused time did not survive a reload (showed ${afterReload})`,
+  );
+
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   const controlled = await page.evaluate(async () => {

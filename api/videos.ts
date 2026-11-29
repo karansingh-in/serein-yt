@@ -137,7 +137,12 @@ async function fetchTopic(topic: Topic, limits: Limits): Promise<Video[]> {
 }
 
 /** A raw YouTube search: no channel or topic rules. Relevance or newest. */
-async function searchVideos(text: string, limits: Limits, newest = false): Promise<Video[]> {
+async function searchVideos(
+  text: string,
+  limits: Limits,
+  newest = false,
+  free = false,
+): Promise<Video[]> {
   const search = await call('search', {
     part: 'snippet',
     type: 'video',
@@ -168,12 +173,15 @@ async function searchVideos(text: string, limits: Limits, newest = false): Promi
     if (!detail || detail.status?.embeddable === false) continue;
     const info = detail.snippet ?? {};
     const title = decodeEntities(info.title ?? snippet.title ?? '');
-    // Reality-show noise stays out of search, in English and Hindi.
-    const blocked = config.blocked ?? [];
-    const noise = blocked.some((phrase) =>
-      phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
-    );
-    if (noise) continue;
+    // Reality-show noise stays out of search, in English and Hindi, unless the
+    // owner's daily unrestricted window is running.
+    if (!free) {
+      const blocked = config.blocked ?? [];
+      const noise = blocked.some((phrase) =>
+        phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
+      );
+      if (noise) continue;
+    }
     kept.push({
       id,
       title,
@@ -261,7 +269,7 @@ function fixtureChannel(id: string): { title: string; items: Video[] } | null {
 }
 
 /** One videos.list call (1 unit) for a single id, so a deep link always plays. */
-async function fetchOne(id: string): Promise<Video | null> {
+async function fetchOne(id: string, free = false): Promise<Video | null> {
   const details = await call('videos', {
     part: 'snippet,contentDetails,status',
     id,
@@ -270,11 +278,13 @@ async function fetchOne(id: string): Promise<Video | null> {
   if (!detail || detail.status?.embeddable === false) return null;
   const info = detail.snippet ?? {};
   const title = decodeEntities(info.title ?? '');
-  const blocked = config.blocked ?? [];
-  const noise = blocked.some((phrase) =>
-    phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
-  );
-  if (noise) return null;
+  if (!free) {
+    const blocked = config.blocked ?? [];
+    const noise = blocked.some((phrase) =>
+      phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
+    );
+    if (noise) return null;
+  }
   return {
     id,
     title,
@@ -310,6 +320,9 @@ export default async function handler(req: Req, res: ServerResponse) {
   const videoId = param('v');
   const text = param('q')?.trim() || undefined;
   const refresh = param('refresh') === '1';
+  // Client-controlled: this app has no accounts or privileged data. The flag is
+  // part of the URL, so cached blocked and unblocked answers cannot be confused.
+  const free = param('free') === '1';
 
   if (videoId) {
     const cache = 'public, s-maxage=86400, stale-while-revalidate=604800';
@@ -320,7 +333,7 @@ export default async function handler(req: Req, res: ServerResponse) {
         : send(res, 404, { error: 'unknown_video' }, 'no-store');
     }
     try {
-      const found = await fetchOne(videoId);
+      const found = await fetchOne(videoId, free);
       return found
         ? send(res, 200, { items: [found], fetchedAt: Date.now(), source: 'api' }, cache)
         : send(res, 404, { error: 'unknown_video' }, 'no-store');
@@ -358,7 +371,7 @@ export default async function handler(req: Req, res: ServerResponse) {
       );
     }
     try {
-      const items = await searchVideos(text, config.limits, param('sort') === 'newest');
+      const items = await searchVideos(text, config.limits, param('sort') === 'newest', free);
       return send(res, 200, { items, fetchedAt: Date.now(), source: 'api' }, cache);
     } catch (error) {
       return fail(res, error);

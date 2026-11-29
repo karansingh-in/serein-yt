@@ -43,6 +43,23 @@
           />
         </form>
         <div class="bar__end">
+          <button
+            class="free"
+            id="free"
+            type="button"
+            aria-pressed="false"
+            aria-label="Start 40 minutes of unrestricted viewing"
+            title="Lift the blocklist for up to 40 minutes a day"
+          >
+            <svg class="free__play" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6.5 4.5v11l9-5.5-9-5.5Z" fill="currentColor" />
+            </svg>
+            <svg class="free__pause" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor" />
+              <rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor" />
+            </svg>
+            <span class="free__time" id="free-time">40:00</span>
+          </button>
           <span class="countdown" id="countdown"></span>
           <button class="icon-btn" type="button" id="theme-toggle" aria-label="Switch theme">
             <svg class="icon-moon" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">

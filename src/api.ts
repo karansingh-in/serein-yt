@@ -12,6 +12,7 @@ export type Limits = {
 
 export const app = appConfig as unknown as {
   appName: string;
+  blocked?: string[];
   topics: Topic[];
   community: CommunityLink[];
   resources: CommunityLink[];
@@ -109,13 +110,22 @@ async function request(params: Record<string, string>): Promise<TopicState> {
 export const fetchTopic = (topicId: string, refresh = false) =>
   request(refresh ? { topic: topicId, refresh: '1' } : { topic: topicId });
 
-export const fetchSearch = (text: string, sort: 'relevance' | 'newest' = 'relevance') =>
-  request(sort === 'newest' ? { q: text, sort } : { q: text });
+export const fetchSearch = (
+  text: string,
+  sort: 'relevance' | 'newest' = 'relevance',
+  free = false,
+) => {
+  const params: Record<string, string> = { q: text };
+  if (sort === 'newest') params.sort = sort;
+  if (free) params.free = '1';
+  return request(params);
+};
 
 export const fetchChannel = (id: string) =>
   request({ channel: id }) as Promise<ChannelState>;
 
-export const fetchVideo = (id: string) => request({ v: id });
+export const fetchVideo = (id: string, free = false) =>
+  request(free ? { v: id, free: '1' } : { v: id });
 
 export function readOpened(): Set<string> {
   try {

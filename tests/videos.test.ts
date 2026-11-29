@@ -180,6 +180,54 @@ describe('videos handler', () => {
     expect(url).not.toContain('videoCategoryId');
   });
 
+  it('lifts the blocklist only when free=1 is sent', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const safe = fakeResponse();
+    await handler(request({ q: 'gravitation' }) as never, safe as never);
+    const safeIds = JSON.parse(safe.body).items.map((item: { id: string }) => item.id);
+    expect(safeIds).not.toContain('blocked');
+    expect(safeIds).not.toContain('blockedHindi');
+    expect(safeIds).not.toContain('blockedHashtag');
+    expect(safeIds).not.toContain('blockedDoubleG');
+
+    const free = fakeResponse();
+    await handler(request({ q: 'gravitation', free: '1' }) as never, free as never);
+    const freeIds = JSON.parse(free.body).items.map((item: { id: string }) => item.id);
+    expect(freeIds).toEqual(
+      expect.arrayContaining(['blocked', 'blockedHindi', 'blockedHashtag', 'blockedDoubleG']),
+    );
+  });
+
+  it('opens a blocked deep link only when free=1 is sent', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => ({
+          items: details.items.filter((item) => String(url).includes(`id=${item.id}`)),
+        }),
+      })),
+    );
+
+    const safe = fakeResponse();
+    await handler(request({ v: 'blocked' }) as never, safe as never);
+    expect(safe.statusCode).toBe(404);
+
+    const free = fakeResponse();
+    await handler(request({ v: 'blocked', free: '1' }) as never, free as never);
+    expect(free.statusCode).toBe(200);
+    expect(JSON.parse(free.body).items[0].id).toBe('blocked');
+  });
+
   it('opens a channel unfiltered, newest first', async () => {
     process.env.YT_KEY = 'test';
     vi.stubGlobal(

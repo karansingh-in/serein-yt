@@ -1,4 +1,5 @@
 import './styles.css';
+import { hasPhrase, hasPrefix } from '../api/filters';
 import type { Video } from '../api/filters';
 import {
   app,
@@ -23,6 +24,7 @@ import {
   writeSaved,
 } from './api';
 import { isFinished, readProgress, resumeAt } from './progress';
+import { freeAllowed, freeSeconds, toggleFree } from './timer';
 import type { ChannelState, ThemeChoice } from './api';
 import * as views from './views';
 
@@ -32,6 +34,48 @@ const form = document.getElementById('search-form') as HTMLFormElement;
 const input = document.getElementById('q') as HTMLInputElement;
 const countdown = document.getElementById('countdown');
 const themeToggle = document.getElementById('theme-toggle');
+const freeButton = document.getElementById('free') as HTMLButtonElement | null;
+const freeTime = document.getElementById('free-time');
+
+/** The same rule the API uses, so a paused window hides blocked rows at once. */
+function isBlocked(video: Video) {
+  return (app.blocked ?? []).some((phrase) =>
+    phrase.length <= 2 ? hasPrefix(video.title, phrase) : hasPhrase(video.title, phrase),
+  );
+}
+
+const visible = (items: Video[]) => (freeAllowed() ? items : items.filter((v) => !isBlocked(v)));
+
+function paintFree() {
+  if (!freeButton || !freeTime) return;
+  const running = freeAllowed();
+  const seconds = freeSeconds();
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+  freeTime.textContent = `${mm}:${ss}`;
+  freeButton.setAttribute('aria-pressed', String(running));
+  freeButton.disabled = seconds === 0;
+  const label = `${running ? 'Pause' : 'Start'} 40 minutes of unrestricted viewing`;
+  freeButton.setAttribute('aria-label', label);
+  freeButton.title = running ? 'Pause — the blocklist comes back' : label;
+}
+
+freeButton?.addEventListener('click', () => {
+  toggleFree();
+  paintFree();
+  // Drop blocked rows left over from the window without spending another search.
+  if (!location.pathname.startsWith('/watch/')) render();
+});
+
+window.setInterval(paintFree, 1000);
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'serein:free') return;
+  paintFree();
+  if (!location.pathname.startsWith('/watch/')) render();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) paintFree();
+});
 
 function updateCountdown() {
   if (!countdown) return;
@@ -179,11 +223,13 @@ async function renderHome(gen: number, activeId: string | null) {
 }
 
 async function renderWatch(gen: number, id: string) {
+  const free = freeAllowed();
   let video = findVideo(id);
+  if (video && !free && isBlocked(video)) video = undefined;
   let stored = false;
   if (!video) {
     const saved = readSaved('v:' + id);
-    if (saved?.items[0]) {
+    if (saved?.items[0] && (free || !isBlocked(saved.items[0]))) {
       video = saved.items[0];
       stored = true;
       remember([video]);
@@ -203,7 +249,7 @@ async function renderWatch(gen: number, id: string) {
   if (!video) {
     // Deep link or reload: ask for this one video (1 unit) instead of every topic.
     try {
-      const result = await fetchVideo(id);
+      const result = await fetchVideo(id, free);
       video = result.items[0] ?? undefined;
       if (video) {
         remember([video]);
@@ -229,15 +275,16 @@ async function renderWatch(gen: number, id: string) {
 function renderSearch(gen: number, url: URL) {
   const query = (url.searchParams.get('q') ?? '').trim();
   const sort: views.SearchSort = url.searchParams.get('sort') === 'newest' ? 'newest' : 'relevance';
-  const key = `${sort}\n${query}`;
+  const free = freeAllowed();
+  const key = `${sort}\n${query}\n${free ? 'free' : 'safe'}`;
 
   const paint = () => {
     if (gen !== generation) return;
     main.innerHTML = views.search(state, {
       query,
       sort,
-      local: query ? localSearch(query) : [],
-      web: webSearch && webSearch.key === key ? webSearch : null,
+      local: query ? visible(localSearch(query)) : [],
+      web: webSearch && webSearch.key === key ? { ...webSearch, items: visible(webSearch.items) } : null,
     });
   };
 
@@ -248,7 +295,7 @@ function renderSearch(gen: number, url: URL) {
       remember(saved.items);
     } else {
       webSearch = { key, items: [], loading: true, failed: false };
-      fetchSearch(query, sort)
+      fetchSearch(query, sort, free)
         .then((result) => {
           if (webSearch?.key === key) {
             webSearch = { key, items: result.items, loading: false, failed: false };
@@ -527,6 +574,7 @@ const wordmark = document.querySelector('.wordmark__text');
 if (wordmark) wordmark.textContent = app.appName;
 
 paintThemeToggle();
+paintFree();
 onScroll();
 render();
 

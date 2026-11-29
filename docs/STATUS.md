@@ -3,7 +3,7 @@
 Update at the end of every session. Loaded automatically each session.
 
 ## Current phase
-Phases 1–3 built. Live data verified. Topics scoped to NEET/JEE study channels (2026-11-20).
+Phases 1–4C built. Daily 40-minute unrestricted window added (2026-11-29).
 
 ## Done
 - **Phase 1 — shell and look.** Vite + vanilla TS, one stylesheet with the SPEC §5.1 tokens,
@@ -291,6 +291,37 @@ reports. No script is loaded from YouTube; the player's UI and its ads are untou
 - Checks: typecheck clean, tests 29/29, `lint:design` passes, `smoke` passes, `shots` 58
   files. Build: JS 9.66 kB gzip, CSS 3.96 kB.
 
+## 40-minute unrestricted window (2026-11-29)
+
+Owner request: one button in the bar starts a daily 40-minute window in which the
+blocklist is lifted (Bigg Boss / BB / bhabhi ji and every other entry in
+`config/app.json` → `blocked`). Pause restores blocking at once.
+
+- `src/timer.ts` (new, pure): `serein:free` holds the local day, the milliseconds
+  left, and the timestamp the run started. Remaining time is derived from that
+  anchor, so a reload, a new tab, or reopening hours later sees the same value.
+  Pausing settles the elapsed time into `remaining`; a day change refills to 40
+  minutes and stops the run. No new dependency.
+- `index.html` / `src/styles.css`: a 36px pill beside the exam countdown, with
+  play/pause SVGs and a live `mm:ss`. No gradient, shadow or emoji.
+- `api/videos.ts`: `free=1` skips the blocklist in `search.list` results and in a
+  single-video deep link; without it nothing changes. The flag is in the URL, so
+  cached answers cannot be mixed. `src/api.ts` forwards it; saved search keys
+  include the flag, so a window's answers never leak into normal browsing.
+- `src/main.ts`: one click toggles the window and repaints; a 1s tick, `storage`
+  and `visibilitychange` keep every tab honest. A paused window filters cached
+  search rows locally with the same blocklist rule.
+- Smoke covers 40:00 → start → 10 minutes spent → a second tab shows 30:00 →
+  pause → reload still shows 30:00, and checks that search sends `free=1` only
+  while running.
+
+Checks: typecheck clean, tests 35/35 (4 new timer, 2 new API), `lint:design`
+passes, `smoke` passes, `shots` 58 files. Build: JS 10.42 kB gzip, CSS 4.09 kB.
+
+Behaviour to note: while the window is **running**, it counts wall-clock time, so
+closing the browser without pausing lets it drain. Pause before leaving if you
+want to keep the remainder for later.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -315,8 +346,14 @@ reports. No script is loaded from YouTube; the player's UI and its ads are untou
   is proven with a synthetic message, but this machine blocks `youtube-nocookie.com`, so
   the real player has never answered here.
 - Accessibility beyond contrast: no axe pass was run (see `docs/DECISIONS.md`).
+- The `free=1` bypass was proven against mocked API responses, not a live YouTube
+  search for a blocked title (that would spend real quota). The storage, reset and
+  cross-tab behaviour was proven in Chromium, not on the iPad.
 
 ## Session log
+- 2026-11-29 — Added the daily 40-minute unrestricted window: bar toggle, persisted
+  wall-clock state with midnight reset, `free=1` blocklist bypass on search and deep
+  links, 6 new tests, smoke and regenerated shots.
 - 2026-11-24 — Phase 4C: resume at the saved position via the embed's own progress
   reports, SPEC §7 amended, 6 new unit tests, synthetic-message smoke case.
 - 2026-11-24 — Pushed phases 4A and 4B. Verified from here: the live bundle carries both
