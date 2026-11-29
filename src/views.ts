@@ -78,7 +78,7 @@ const skeletons = (count: number) =>
 function tabs(
   activeId: string | null,
   href: (id: string | null) => string,
-  section?: 'community' | 'resources' | 'history',
+  section?: 'community' | 'resources' | 'history' | 'saved',
 ) {
   const items = [{ id: null, label: 'All' }, ...app.topics.map((t) => ({ id: t.id, label: t.label }))];
   const link = (path: string, label: string, id: string) =>
@@ -91,7 +91,7 @@ function tabs(
         !section && activeId === item.id ? ' aria-current="page"' : ''
       }>${esc(item.label)}</a>`,
     )
-    .join('')}<span class="tab-sep" aria-hidden="true">|</span>${link('/community', 'Community', 'community')}${link('/resources', 'Resources', 'resources')}${link('/history', 'History', 'history')}</nav>`;
+    .join('')}<span class="tab-sep" aria-hidden="true">|</span>${link('/community', 'Community', 'community')}${link('/resources', 'Resources', 'resources')}${link('/saved', 'Saved', 'saved')}${link('/history', 'History', 'history')}</nav>`;
 }
 
 function linkList(links: CommunityLink[], prefix = '') {
@@ -120,21 +120,7 @@ function rowList(items: Video[], opened: Set<string>) {
     .join('');
 }
 
-// One quiet line a day, so the page has a pulse without a feed of news.
-const DAILY = [
-  'One lecture at a time.',
-  'Revision beats rereading.',
-  "Today's 30 minutes still count.",
-  'Understand it once, revisit it often.',
-  'Slow is smooth, smooth is fast.',
-  'Write it down, then say it out loud.',
-  'Finish this chapter before starting the next.',
-  'Rest is part of the plan.',
-  'Small steps, every single day.',
-  'The hard part is starting. Start.',
-];
-
-const dailyLine = () => DAILY[Math.floor(Date.now() / 86_400_000) % DAILY.length];
+const dailyLine = () => '13 ghante pdh kr dikhaungi, aaj tum dekh lena';
 
 function feedHead(title: string, sub: string, nav: string, action = '', line = '') {
   return `<header class="feed-head">
@@ -234,7 +220,12 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
     </div>`;
 }
 
-export function watch(video: Video | null, notFound: boolean, startAt?: number) {
+export function watch(
+  video: Video | null,
+  notFound: boolean,
+  startAt?: number,
+  saved = false,
+) {
   if (!video) {
     return `<div class="view page">
         <a class="back" href="/" data-link>Back</a>
@@ -263,7 +254,7 @@ export function watch(video: Video | null, notFound: boolean, startAt?: number) 
     ? `<div class="chapters" role="group" aria-label="Chapters">
         ${chapters
           .map(
-            (chapter, index) => `<button class="chapter${index === 0 ? ' is-active' : ''}" type="button" data-action="chapter" data-seconds="${chapter.seconds}">
+            (chapter, index) => `<button class="chapter${index === 0 ? ' is-active' : ''}" type="button" data-action="chapter" data-seconds="${chapter.seconds}" style="--i:${index}">
               <span class="chapter__time">${clock(chapter.seconds)}</span>
               <span class="chapter__label">${esc(chapter.label)}</span>
             </button>`,
@@ -291,7 +282,21 @@ export function watch(video: Video | null, notFound: boolean, startAt?: number) 
       <h1 class="watch__title">${esc(video.title)}</h1>
       <div class="watch__actions">
         <p class="watch__meta">${channel} <span aria-hidden="true">·</span> ${esc(rest)}</p>
-        <button class="btn" type="button" data-action="maximize" aria-pressed="false">Maximize</button>
+        <div class="watch__buttons">
+          <button
+            class="watch__save${saved ? ' is-saved' : ''}"
+            type="button"
+            data-action="save"
+            aria-pressed="${saved}"
+            aria-label="${saved ? 'Saved — tap to remove' : 'areh kya mst video h, save kro isko'}"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 3.5h10v13l-5-3-5 3v-13Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
+            <span class="watch__save-label">${saved ? 'Saved — tap to remove' : 'areh kya mst video h, save kro isko'}</span>
+          </button>
+          <button class="btn" type="button" data-action="maximize" aria-pressed="false">bda kro video</button>
+        </div>
       </div>
       <p class="watch__desc${long ? ' is-clamped' : ''}" id="description">${esc(video.description)}</p>
       ${long ? '<button class="link" type="button" data-action="expand" aria-expanded="false">More</button>' : ''}
@@ -352,6 +357,41 @@ export function history(state: State, entries: HistoryEntry[], activeId: string 
         'History',
         items.length ? `${items.length} videos, newest first` : 'Videos you opened',
         tabs(activeId, (id) => (id ? `/?topic=${id}` : '/'), 'history'),
+      )}
+      ${body}
+    </div>`;
+}
+
+export function saved(state: State, items: Video[], blocked: (video: Video) => boolean) {
+  const rows = items
+    .map(
+      (video, index) =>
+        `<div class="saved__slot" style="--i:${index}">${
+          blocked(video)
+            ? `<div class="row is-blocked">
+                <div class="thumb row__thumb"><img src="${esc(video.thumbnail)}" alt="" width="640" height="360" loading="lazy" decoding="async"></div>
+                <div class="row__body">
+                  <h2 class="row__title">${esc(video.title)}</h2>
+                  <p class="card__meta">${esc(metaLine(video))}</p>
+                  <p class="saved__note">Start the window to play it.</p>
+                </div>
+              </div>`
+            : rowList([video], state.opened)
+        }</div>`,
+    )
+    .join('');
+  const body = items.length
+    ? `<div class="rows">${rows}</div>`
+    : `<div class="empty">
+        <p class="empty__title">Nothing saved yet</p>
+        <p class="empty__note">Use the bookmark on a lecture to keep it here for later.</p>
+      </div>`;
+
+  return `<div class="view page">
+      ${feedHead(
+        'Saved',
+        items.length ? `${items.length} videos, newest first` : 'Videos you saved',
+        tabs(null, (id) => (id ? `/?topic=${id}` : '/'), 'saved'),
       )}
       ${body}
     </div>`;

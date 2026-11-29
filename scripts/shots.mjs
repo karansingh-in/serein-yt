@@ -18,7 +18,9 @@ const screens = [
   ['resources', '/resources'],
   ['history', '/history'],
   ['settings', '/settings'],
+  ['saved', '/saved'],
   ['install-guide', '/'],
+  ['cozy', '/'],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -43,6 +45,7 @@ await withBrowser(async (browser) => {
       for (const [screenName, path] of screens) {
         await page.goto(BASE + path, { waitUntil: 'networkidle' });
         if (screenName === 'install-guide') await page.locator('#install').click();
+        if (screenName === 'cozy') await page.locator('#free').click();
         // walk the page so lazy thumbnails load before the full-page capture
         await page.evaluate(async () => {
           const step = window.innerHeight;
@@ -59,7 +62,7 @@ await withBrowser(async (browser) => {
         console.log(file);
 
         if (screenName === 'watch') {
-          await page.getByRole('button', { name: 'Maximize' }).click();
+          await page.getByRole('button', { name: 'bda kro video' }).click();
           await page.waitForTimeout(250);
           const maxFile = `${OUT}/watch-max-${sizeName}-${theme}.png`;
           await page.screenshot({ path: maxFile });

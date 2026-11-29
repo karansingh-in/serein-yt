@@ -390,6 +390,38 @@ Checked the deployed origin over HTTP as well: `/manifest.webmanifest` answers
 `Cache-Control: no-cache` and `Service-Worker-Allowed: /`, and all five icons plus
 `logo.svg` answer 200 with the right content type. No code changes were needed.
 
+## Saved lectures, cozy mood and motion (2026-11-29)
+
+Owner asked for six changes in one batch: a Saved section with the exact bookmark copy,
+a fixed daily line, a relabelled maximise button, a rose cozy mood with sparkles while
+the 40-minute window runs, more animation, and vertical chapters.
+
+- `src/api.ts`: `readWatchLater`, `isWatchLater`, `toggleWatchLater` under
+  `serein:v1:watchlater`, newest-first and capped at 60. Saved videos are full `Video`
+  objects, so rows render offline without another API call.
+- `src/views.ts`: Saved tab before History, `/saved` view, bookmark button with the
+  exact copy and "Saved — tap to remove" when active, the fixed daily line, "bda kro
+  video", and vertically stacked chapters with staggered arrival. A video saved during
+  a window stays in Saved with "Start the window to play it." and is not playable
+  while blocked — the blocklist is never bypassed.
+- `src/main.ts`: `/saved` route and save handler update the button in place so the
+  player is not torn down. `paintFree()` sets `html[data-mood='cozy']` while running;
+  only a local start spawns 12 CSS sparkles. Cross-tab changes repaint mood without
+  sparkles, and reduced motion skips them entirely.
+- `src/styles.css`: cozy tokens and `var()` overrides for light and dark, CSS sparkle
+  shapes, press feedback, and a 200 ms stagger on chapter and Saved rows. No gradient,
+  shadow, blur, emoji or bounce; the linter is unchanged.
+- `docs/SPEC.md` §4 and §5.6 record the Watch controls as an owner-approved exception.
+- `scripts/smoke.mjs`: exact save/unsave flow, Saved offline reload, blocked note and
+  inert row, fixed daily line, stacked chapter boxes, new label, cozy mood on start and
+  off on pause, second-tab mood without sparkles, reduced-motion case.
+- `scripts/shots.mjs`: Saved and cozy screenshots at every size and theme.
+
+Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots` 78
+files. Cozy contrast measured by hand: text 7.0–15.4:1, accent 6.0:1 light and 9.4:1
+dark. Screenshots: `docs/screens/cozy-ipad-landscape-light.png`,
+`docs/screens/saved-phone-dark.png`, `docs/screens/watch-ipad-landscape-light.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -428,6 +460,9 @@ Checked the deployed origin over HTTP as well: `/manifest.webmanifest` answers
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Built Saved lectures, the fixed daily line, "bda kro video", the cozy
+  window mood with sparkles, restrained motion and vertical chapters; SPEC §4/§5.6
+  amended, 78 screenshots.
 - 2026-11-29 — Ran a Lighthouse PWA audit (score 1/1) and verified the deployed manifest,
   worker and icons over HTTP; no code changes were needed.
 - 2026-11-29 — Added a Home Screen shortcut: bar plus button, guide panel, native share

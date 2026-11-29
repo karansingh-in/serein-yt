@@ -82,6 +82,13 @@ await withBrowser(async (browser) => {
   await page.goto(BASE + '/watch/fixture-01', { waitUntil: 'networkidle' });
   const chapterCount = await page.locator('.chapter').count();
   check(chapterCount === 4, `watch screen showed ${chapterCount} chapters, expected 4`);
+  const boxes = await page.locator('.chapter').evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().y),
+  );
+  check(
+    boxes.every((y, index) => index === 0 || y > boxes[index - 1]),
+    `chapters are not stacked vertically (${boxes.join(', ')})`,
+  );
   await page.locator('.chapter').nth(2).click();
   const activeChapter = await page.locator('.chapter.is-active .chapter__label').innerText();
   check(
@@ -91,7 +98,7 @@ await withBrowser(async (browser) => {
 
   // maximize fills the window without covering the player, Escape restores the page
   const before = await page.locator('.stage').boundingBox();
-  await page.getByRole('button', { name: 'Maximize' }).click();
+  await page.getByRole('button', { name: 'bda kro video' }).click();
   check(
     (await page.locator('.watch.is-max').count()) === 1,
     'maximize did not expand the player',
@@ -213,8 +220,9 @@ await withBrowser(async (browser) => {
     'continue watching is missing after a video was opened',
   );
   check(
-    (await page.locator('.feed-line').innerText()).length > 0,
-    'daily line is missing',
+    (await page.locator('.feed-line').innerText()) ===
+      '13 ghante pdh kr dikhaungi, aaj tum dekh lena',
+    'daily line is missing or wrong',
   );
 
   // a cold visit straight to /search must query the API itself, not rely on the home feed
@@ -451,6 +459,105 @@ await withBrowser(async (browser) => {
     `the install guide covers the search field on a phone (${guideBox?.y} vs ${searchBox?.y})`,
   );
   await narrowContext.close();
+
+  // Save is a normal feature: exact button, Saved tab, blocked note, offline survival
+  await page.goto(BASE + '/watch/fixture-01', { waitUntil: 'networkidle' });
+  const watchTitle = await page.locator('.watch__title').innerText();
+  await page.getByRole('button', { name: 'areh kya mst video h, save kro isko' }).click();
+  check(
+    (await page.locator('.watch__save').getAttribute('aria-pressed')) === 'true',
+    'save button did not enter the saved state',
+  );
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'Saved', exact: true }).click();
+  await page.waitForURL(/\/saved/);
+  check(
+    (await page.locator('.row').first().innerText()).includes(watchTitle),
+    'Saved tab did not list the saved video',
+  );
+  await page.evaluate(() => {
+    const items = JSON.parse(localStorage.getItem('serein:v1:watchlater') ?? '[]');
+    items.unshift({
+      id: 'blocked-fixture',
+      title: 'Bigg Boss latest episode',
+      channel: 'Fixture Channel',
+      channelId: 'fixture-channel',
+      description: 'A blocked sample.',
+      thumbnail: '',
+      durationSec: 3600,
+      publishedAt: new Date().toISOString(),
+    });
+    localStorage.setItem('serein:v1:watchlater', JSON.stringify(items));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  check(
+    (await page.getByText('Start the window to play it.').count()) === 1,
+    'a blocked saved video did not explain how to play it',
+  );
+  const blockedRow = page.locator('.row', { hasText: 'Bigg Boss latest episode' });
+  check(
+    !(await blockedRow.getAttribute('href'))?.includes('/watch/blocked-fixture'),
+    'a blocked saved video still linked to a playable watch page',
+  );
+  offline = true;
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('.row', { timeout: 5000 }).catch(() => {});
+  check(
+    (await page.locator('.row').count()) === 2,
+    'Saved rows did not survive an offline reload',
+  );
+  await context.setOffline(false);
+  offline = false;
+  await page.goto(BASE + '/watch/fixture-01', { waitUntil: 'networkidle' });
+  await page.locator('.watch__save').click();
+  check(
+    (await page.locator('.watch__save').getAttribute('aria-pressed')) === 'false',
+    'save button did not unsave the video',
+  );
+
+  // starting the window turns on the cozy mood and a local-only sparkle burst
+  check(
+    (await page.evaluate(() => document.documentElement.dataset.mood)) === undefined,
+    'cozy mood was on before the window started',
+  );
+  await page.locator('#free').click();
+  check(
+    (await page.evaluate(() => document.documentElement.dataset.mood)) === 'cozy',
+    'starting the window did not turn on the cozy mood',
+  );
+  check(
+    (await page.locator('.sparkles i').count()) >= 8,
+    'starting the window did not sparkle',
+  );
+  const cozyTab = await context.newPage();
+  await cozyTab.goto(BASE + '/', { waitUntil: 'networkidle' });
+  check(
+    (await cozyTab.evaluate(() => document.documentElement.dataset.mood)) === 'cozy',
+    'a second tab did not show the cozy mood',
+  );
+  check(
+    (await cozyTab.locator('.sparkles').count()) === 0,
+    'a second tab sparked too',
+  );
+  await cozyTab.close();
+  await page.locator('#free').click();
+  check(
+    (await page.evaluate(() => document.documentElement.dataset.mood)) === undefined,
+    'pausing did not restore the normal theme',
+  );
+  const reduceContext = await browser.newContext({
+    viewport: { width: 1180, height: 820 },
+    reducedMotion: 'reduce',
+  });
+  const reducePage = await reduceContext.newPage();
+  await reducePage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await reducePage.locator('#free').click();
+  check(
+    (await reducePage.locator('.sparkles').count()) === 0,
+    'reduced motion still showed sparkles',
+  );
+  await reduceContext.close();
 
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });

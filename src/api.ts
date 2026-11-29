@@ -43,6 +43,7 @@ const CACHE = 'serein:v1:';
 const OPENED = 'serein:opened';
 const REFRESH = 'serein:refresh:';
 const HISTORY = 'serein:history';
+const WATCHLATER = 'serein:v1:watchlater';
 
 export function readCache(topicId: string): TopicState | null {
   try {
@@ -142,6 +143,35 @@ export function markOpened(id: string) {
   } catch {
     // ignore
   }
+}
+
+/** Videos the owner parked for later, newest first, independent of the daily window. */
+export function readWatchLater(): Video[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WATCHLATER) ?? '[]');
+    return Array.isArray(raw) ? (raw as Video[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isWatchLater(id: string) {
+  return readWatchLater().some((video) => video.id === id);
+}
+
+/** Returns true when the video is now saved, false when it was removed. */
+export function toggleWatchLater(video: Video) {
+  const items = readWatchLater();
+  const saved = items.some((item) => item.id === video.id);
+  const next = saved
+    ? items.filter((item) => item.id !== video.id)
+    : [video, ...items].slice(0, 60);
+  try {
+    localStorage.setItem(WATCHLATER, JSON.stringify(next));
+  } catch {
+    // storage full or blocked; this visit still works
+  }
+  return !saved;
 }
 
 export function readHistory(): HistoryEntry[] {

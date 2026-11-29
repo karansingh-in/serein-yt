@@ -19,7 +19,10 @@ import {
   readOpened,
   readSaved,
   readTheme,
+  readWatchLater,
+  isWatchLater,
   setTheme,
+  toggleWatchLater,
   writeCache,
   writeSaved,
 } from './api';
@@ -46,9 +49,32 @@ function isBlocked(video: Video) {
 
 const visible = (items: Video[]) => (freeAllowed() ? items : items.filter((v) => !isBlocked(v)));
 
+/** A short, local-only celebration when the daily window starts. */
+function sparkle() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const host = document.createElement('div');
+  host.className = 'sparkles';
+  host.setAttribute('aria-hidden', 'true');
+  for (let index = 0; index < 12; index += 1) {
+    const bit = document.createElement('i');
+    const angle = (index / 12) * Math.PI * 2;
+    const distance = 90 + (index % 3) * 24;
+    bit.style.setProperty('--x', `${Math.round(Math.cos(angle) * distance)}px`);
+    bit.style.setProperty('--y', `${Math.round(Math.sin(angle) * distance + 36)}px`);
+    bit.style.animationDelay = `${index * 20}ms`;
+    host.append(bit);
+  }
+  document.body.append(host);
+  window.setTimeout(() => host.remove(), 1300);
+}
+
+let freeWasRunning = freeAllowed();
+
 function paintFree() {
   if (!freeButton || !freeTime) return;
   const running = freeAllowed();
+  if (running) document.documentElement.dataset.mood = 'cozy';
+  else delete document.documentElement.dataset.mood;
   const seconds = freeSeconds();
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
   const ss = String(seconds % 60).padStart(2, '0');
@@ -61,8 +87,11 @@ function paintFree() {
 }
 
 freeButton?.addEventListener('click', () => {
+  const starting = !freeWasRunning;
   toggleFree();
   paintFree();
+  freeWasRunning = freeAllowed();
+  if (starting && freeWasRunning) sparkle();
   // Drop blocked rows left over from the window without spending another search.
   if (!location.pathname.startsWith('/watch/')) render();
 });
@@ -71,6 +100,7 @@ window.setInterval(paintFree, 1000);
 window.addEventListener('storage', (event) => {
   if (event.key !== 'serein:free') return;
   paintFree();
+  freeWasRunning = freeAllowed();
   if (!location.pathname.startsWith('/watch/')) render();
 });
 document.addEventListener('visibilitychange', () => {
@@ -298,6 +328,7 @@ async function renderWatch(gen: number, id: string) {
       video ?? null,
       ready,
       video ? resumePoint(video.id) : undefined,
+      video ? isWatchLater(video.id) : false,
     );
     if (video) attachPlayer(video.id);
   };
@@ -549,6 +580,12 @@ function render() {
     return;
   }
 
+  if (path === '/saved') {
+    main.innerHTML = views.saved(state, readWatchLater(), isBlocked);
+    revealActiveTab();
+    return;
+  }
+
   if (path === '/history') {
     main.innerHTML = views.history(state, readHistory(), url.searchParams.get('topic'));
     revealActiveTab();
@@ -585,6 +622,20 @@ main.addEventListener('click', (event) => {
   if (!target) return;
 
   const action = target.dataset.action;
+
+  if (action === 'save') {
+    const id = decodeURIComponent(location.pathname.slice('/watch/'.length));
+    const video = findVideo(id) ?? readSaved('v:' + id)?.items[0];
+    if (!video) return;
+    const nowSaved = toggleWatchLater(video);
+    const label = nowSaved ? 'Saved — tap to remove' : 'areh kya mst video h, save kro isko';
+    target.setAttribute('aria-pressed', String(nowSaved));
+    target.setAttribute('aria-label', label);
+    target.classList.toggle('is-saved', nowSaved);
+    const text = target.querySelector('.watch__save-label');
+    if (text) text.textContent = label;
+    return;
+  }
 
   if (action === 'theme') {
     setTheme(target.dataset.theme as ThemeChoice);
