@@ -7,6 +7,7 @@ import {
   interleave,
   matchesRules,
   parseISODuration,
+  searchUnlocked,
   studyAllowed,
 } from '../api/filters';
 
@@ -157,5 +158,27 @@ describe('studyAllowed', () => {
     expect(
       studyAllowed({ title: 'Anything', channel: 'Anyone', description: '' }, [], [], []),
     ).toBe(true);
+  });
+});
+
+describe('searchUnlocked', () => {
+  const terms = ['neet', 'physics', 'test series', 'gravitation'];
+
+  it('unlocks on a one-shot request in any spelling', () => {
+    expect(searchUnlocked('one shot revision', terms)).toBe(true);
+    expect(searchUnlocked('oneshot revision', terms)).toBe(true);
+    expect(searchUnlocked('ONE-SHOT physics', terms)).toBe(true);
+    expect(searchUnlocked('physics oneshot', terms)).toBe(true);
+  });
+
+  it('unlocks when the query names a study phrase', () => {
+    expect(searchUnlocked('gravitation', terms)).toBe(true);
+    expect(searchUnlocked('NEET test series', terms)).toBe(true);
+  });
+
+  it('stays locked for anything else, including an empty query', () => {
+    expect(searchUnlocked('cricket highlights', terms)).toBe(false);
+    expect(searchUnlocked('one direction concert', terms)).toBe(false);
+    expect(searchUnlocked('', terms)).toBe(false);
   });
 });

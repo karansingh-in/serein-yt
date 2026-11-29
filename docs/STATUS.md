@@ -479,7 +479,14 @@ with the 40-minute window as the only exception.
 - Smoke plants a non-study deep link and a cached non-study search row: both hidden with
   the window off, the deep link playable once it starts.
 
-Checks: typecheck clean, tests 47/47, `lint:design` passes, `smoke` passes, `shots` 84
+Follow-up the same day: the owner searched "gravity" and got 3 rows, because the gate
+judges the video, not the request. A typed query now unlocks the gate when it names a
+study phrase or asks for a one-shot lecture (`one shot`, `oneshot`, `one-shot`); the
+blocked list still drops titles. The study list also gained syllabus words (gravity,
+kinematics, thermodynamics, optics, electrostatics, calculus, genetics…), and cached
+search keys moved to `search:v2:` so answers fetched under the old rule are ignored.
+
+Checks: typecheck clean, tests 52/52, `lint:design` passes, `smoke` passes, `shots` 84
 files. No new control, colour or dependency; `lint:design` unchanged.
 
 ## Next
@@ -527,6 +534,9 @@ files. No new control, colour or dependency; `lint:design` unchanged.
 - 2026-11-30 — Added the study-only gate: one shared `studyAllowed` predicate, applied to
   search, channel pages, deep links, cached rows and Saved; `free=1` lifts it; 5 new unit
   tests, a smoke case and fixture subject prefixes.
+- 2026-11-30 — Study queries and one-shot requests now unlock search (`searchUnlocked`),
+  the syllabus word list grew, search cache moved to `search:v2:`; 5 more unit tests and
+  a smoke case.
 - 2026-11-29 — Added remembered playback speed and timestamp pins inside lectures, plus
   the maximize-label fix; 2 new unit tests and watch screenshots.
 - 2026-11-29 — Added a short squish-and-tilt press state to every control and card,

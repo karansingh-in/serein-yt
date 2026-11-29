@@ -1,5 +1,5 @@
 import './styles.css';
-import { studyAllowed } from '../api/filters';
+import { blockedTitle, searchUnlocked, studyAllowed } from '../api/filters';
 import type { Video } from '../api/filters';
 import {
   app,
@@ -51,6 +51,14 @@ function isRestricted(video: Video) {
 }
 
 const visible = (items: Video[]) => (freeAllowed() ? items : items.filter((v) => !isRestricted(v)));
+
+/** Search follows the query: a study phrase or "one shot" unlocks it, blocked titles never. */
+function visibleSearch(items: Video[], query: string) {
+  if (freeAllowed()) return items;
+  const unlocked = searchUnlocked(query, app.study ?? []);
+  if (!unlocked) return visible(items);
+  return items.filter((video) => !blockedTitle(video.title, app.blocked ?? []));
+}
 
 /** A short, local-only celebration when the daily window starts. */
 function sparkle() {
@@ -383,13 +391,17 @@ function renderSearch(gen: number, url: URL) {
     main.innerHTML = views.search(state, {
       query,
       sort,
-      local: query ? visible(localSearch(query)) : [],
-      web: webSearch && webSearch.key === key ? { ...webSearch, items: visible(webSearch.items) } : null,
+      local: query ? visibleSearch(localSearch(query), query) : [],
+      web:
+        webSearch && webSearch.key === key
+          ? { ...webSearch, items: visibleSearch(webSearch.items, query) }
+          : null,
     });
   };
 
   if (query && (!webSearch || webSearch.key !== key)) {
-    const saved = readSaved(`search:${key}`);
+    // v2: answers cached before the query-unlock rule are missing rows, so they are ignored.
+    const saved = readSaved(`search:v2:${key}`);
     if (saved) {
       webSearch = { key, items: saved.items, loading: false, failed: false };
       remember(saved.items);
@@ -400,7 +412,7 @@ function renderSearch(gen: number, url: URL) {
           if (webSearch?.key === key) {
             webSearch = { key, items: result.items, loading: false, failed: false };
             remember(result.items);
-            writeSaved(`search:${key}`, result);
+            writeSaved(`search:v2:${key}`, result);
           }
         })
         .catch((error: unknown) => {

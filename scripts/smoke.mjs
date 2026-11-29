@@ -604,7 +604,11 @@ await withBrowser(async (browser) => {
       JSON.stringify({ items: [video], fetchedAt: Date.now(), source: 'api' }),
     );
     localStorage.setItem(
-      'serein:v1:saved:search:relevance\ncricketprobe\nsafe',
+      'serein:v1:saved:search:v2:relevance\ncricketprobe\nsafe',
+      JSON.stringify({ items: [video], fetchedAt: Date.now(), source: 'api' }),
+    );
+    localStorage.setItem(
+      'serein:v1:saved:search:v2:relevance\none shot probe\nsafe',
       JSON.stringify({ items: [video], fetchedAt: Date.now(), source: 'api' }),
     );
   });
@@ -624,6 +628,11 @@ await withBrowser(async (browser) => {
   check(
     (await gatePage.locator('.row', { hasText: 'Cricket highlights' }).count()) === 0,
     'a cached non-study search row leaked into normal browsing',
+  );
+  await gatePage.goto(BASE + '/search?q=one%20shot%20probe', { waitUntil: 'networkidle' });
+  check(
+    (await gatePage.locator('.row', { hasText: 'Cricket highlights' }).count()) === 1,
+    'a one-shot query did not unlock the study gate',
   );
   await gateContext.close();
 

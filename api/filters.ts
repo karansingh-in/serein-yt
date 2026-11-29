@@ -88,6 +88,13 @@ export function channelAllowed(channel: string, allow: string[] = []): boolean {
   return allow.some((entry) => hasPhrase(channel, entry));
 }
 
+/** The blocked-title rule on its own (reality-show noise, English and Hindi). */
+export function blockedTitle(title: string, blocked: string[] = []): boolean {
+  return blocked.some((phrase) =>
+    phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
+  );
+}
+
 /**
  * The one content boundary: outside the unrestricted window a video must come from an
  * allowlisted study channel or mention a study phrase, and never carry a blocked title.
@@ -99,15 +106,21 @@ export function studyAllowed(
   blocked: string[] = [],
 ): boolean {
   const title = video.title ?? '';
-  if (
-    blocked.some((phrase) =>
-      phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
-    )
-  ) {
-    return false;
-  }
+  if (blockedTitle(title, blocked)) return false;
   if (channelAllowed(video.channel ?? '', channels)) return true;
   const text = `${title}\n${video.description ?? ''}`;
+  return study.some((phrase) => hasPhrase(text, phrase));
+}
+
+/**
+ * A typed search is an explicit request: if the query itself names a study phrase or
+ * asks for a one-shot lecture, its results pass the study gate. The blocked list still
+ * applies, so a one-shot query cannot surface reality-show noise.
+ */
+export function searchUnlocked(query: string, study: string[] = []): boolean {
+  const text = query.trim();
+  if (!text) return false;
+  if (/\bone[\s-]*shot\b/i.test(text)) return true;
   return study.some((phrase) => hasPhrase(text, phrase));
 }
 

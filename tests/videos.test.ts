@@ -34,6 +34,7 @@ const search = {
     { id: { videoId: 'offtopic' }, snippet: snippet('Cooking pasta at home') },
     { id: { videoId: 'unembeddable' }, snippet: snippet('Physics matrix tricks') },
     { id: { videoId: 'wrongchannel' }, snippet: snippet('Physics lecture from elsewhere', 'Some Other Channel') },
+    { id: { videoId: 'random' }, snippet: snippet('Cricket highlights', 'Sports TV') },
     { id: { videoId: 'blocked' }, snippet: snippet('Bigg Boss 18 grand finale') },
     { id: { videoId: 'blockedHindi' }, snippet: snippet('बिग बॉस आज का एपिसोड') },
     { id: { videoId: 'blockedHashtag' }, snippet: snippet('#BBMS8ViralCuts') },
@@ -69,6 +70,12 @@ const details = {
       contentDetails: { duration: 'PT20M' },
       status: { embeddable: true, uploadStatus: 'processed' },
       snippet: { title: 'Physics lecture from elsewhere', description: 'Elsewhere.' },
+    },
+    {
+      id: 'random',
+      contentDetails: { duration: 'PT20M' },
+      status: { embeddable: true, uploadStatus: 'processed' },
+      snippet: { title: 'Cricket highlights', description: 'A match recap.' },
     },
     {
       id: 'blocked',
@@ -165,12 +172,13 @@ describe('videos handler', () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    // Short, off-topic and off-channel results stay: search matches YouTube, only playback is checked.
+    // A study query unlocks the gate: everything embeddable stays, blocked titles do not.
     expect(body.items.map((item: { id: string }) => item.id)).toEqual([
       'keep',
       'short',
       'offtopic',
       'wrongchannel',
+      'random',
     ]);
 
     const url = String(
@@ -178,6 +186,43 @@ describe('videos handler', () => {
     );
     expect(url).toContain('q=gravitation');
     expect(url).not.toContain('videoCategoryId');
+  });
+
+  it('keeps non-study rows out of an ordinary query', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ q: 'cricketprobe' }) as never, res as never);
+
+    const ids = JSON.parse(res.body).items.map((item: { id: string }) => item.id);
+    expect(ids).not.toContain('random');
+    expect(ids).toContain('keep');
+  });
+
+  it('unlocks a one-shot query but still drops blocked titles', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ q: 'one shot revision' }) as never, res as never);
+
+    const ids = JSON.parse(res.body).items.map((item: { id: string }) => item.id);
+    expect(ids).toContain('random');
+    expect(ids).not.toContain('blocked');
+    expect(ids).not.toContain('blockedHindi');
   });
 
   it('lifts the blocklist only when free=1 is sent', async () => {

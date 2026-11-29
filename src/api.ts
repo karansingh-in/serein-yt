@@ -122,7 +122,10 @@ export const fetchSearch = (
   sort: 'relevance' | 'newest' = 'relevance',
   free = false,
 ) => {
-  const params: Record<string, string> = { q: text };
+  // `gate` is not read by the handler; it only keeps answers fetched under the old study
+  // gate out of the CDN cache for one hour after this rule changed. (`v` would be taken
+  // as a single-video id.)
+  const params: Record<string, string> = { q: text, gate: '2' };
   if (sort === 'newest') params.sort = sort;
   if (free) params.free = '1';
   return request(params);

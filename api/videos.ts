@@ -8,6 +8,8 @@ import {
   hasPhrase,
   matchesRules,
   parseISODuration,
+  blockedTitle,
+  searchUnlocked,
   studyAllowed,
 } from './filters.js';
 import type { Topic, Video } from './filters';
@@ -168,6 +170,11 @@ async function searchVideos(
   });
   const byId = new Map<string, any>((details.items ?? []).map((item: any) => [item.id, item]));
 
+  // A study phrase or a one-shot request in the query means the owner asked for these
+  // results; only the blocked list still applies. The daily window lifts both.
+  const unlocked = searchUnlocked(text, config.study ?? []);
+  const blocked = config.blocked ?? [];
+
   const kept: Video[] = [];
   for (const { id, snippet } of candidates) {
     const detail = byId.get(id);
@@ -184,13 +191,12 @@ async function searchVideos(
       description: decodeEntities(info.description ?? snippet.description ?? ''),
       thumbnail: snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? '',
     };
-    // Everything outside a study channel or study phrase stays out of search unless
-    // the owner's daily unrestricted window is running.
-    if (
-      !free &&
-      !studyAllowed(video, config.channels, config.study ?? [], config.blocked ?? [])
-    ) {
-      continue;
+    if (!free) {
+      if (unlocked) {
+        if (blockedTitle(video.title, blocked)) continue;
+      } else if (!studyAllowed(video, config.channels, config.study ?? [], blocked)) {
+        continue;
+      }
     }
     kept.push(video);
   }
