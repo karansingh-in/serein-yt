@@ -93,8 +93,14 @@ function setGuide(open: boolean) {
   if (!installGuide || !installButton) return;
   installGuide.hidden = !open;
   installButton.setAttribute('aria-expanded', String(open));
-  if (open) installShare?.focus();
-  else installButton.focus();
+  if (open) {
+    // A previous fallback message must not look current on a fresh open.
+    if (installStatus) {
+      installStatus.textContent = '';
+      installStatus.hidden = true;
+    }
+    installShare?.focus();
+  } else installButton.focus();
 }
 
 installButton?.addEventListener('click', () => setGuide(installGuide?.hidden ?? false));

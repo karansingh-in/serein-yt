@@ -370,6 +370,25 @@ await withBrowser(async (browser) => {
     shared?.url === new URL(BASE).origin + '/' && shared?.title === 'Serein',
     `share sheet got the wrong payload: ${JSON.stringify(shared)}`,
   );
+  // cancelling the sheet is not a failure: no fallback message, panel stays open
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('cancelled', 'AbortError')),
+    });
+    const status = document.getElementById('install-status');
+    status.textContent = '';
+    status.hidden = true;
+  });
+  await page.locator('#install-share').click();
+  check(
+    await page.locator('#install-status').isHidden(),
+    'cancelling the share sheet showed a fallback message',
+  );
+  check(
+    await page.locator('#install-guide').isVisible(),
+    'cancelling the share sheet closed the guide',
+  );
   await page.keyboard.press('Escape');
   check(
     !(await page.locator('#install-guide').isVisible()),
@@ -378,6 +397,12 @@ await withBrowser(async (browser) => {
   check(
     await page.evaluate(() => document.activeElement?.id === 'install'),
     'closing the install guide did not return focus to the shortcut',
+  );
+  await page.locator('#install').click();
+  await page.locator('#install').click();
+  check(
+    !(await page.locator('#install-guide').isVisible()),
+    'a second tap on the shortcut did not close the guide',
   );
 
   // with no share sheet, the link is copied and the manual path is spelled out
@@ -407,6 +432,12 @@ await withBrowser(async (browser) => {
     !(await page.locator('#install-guide').isVisible()),
     'Close did not dismiss the install guide',
   );
+  await page.locator('#install').click();
+  check(
+    await page.locator('#install-status').isHidden(),
+    'reopening the guide still showed the previous fallback message',
+  );
+  await page.locator('#install-close').click();
 
   // on a phone the panel sits below the wrapped bar, not over the search field
   const narrowContext = await browser.newContext({ viewport: { width: 390, height: 820 } });

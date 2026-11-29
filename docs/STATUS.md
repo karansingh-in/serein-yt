@@ -362,7 +362,8 @@ and opens the native share sheet when the OS offers it.
   gradient. Added `.icon-btn[hidden]` — the author `display: grid` was overriding the
   browser's `hidden` rule, so an installed app still showed the button.
 - `scripts/smoke.mjs`: covers visibility in and out of standalone mode, the share
-  payload, focus in/out, Escape, the no-share clipboard fallback, and that the panel
+  payload, a cancelled sheet, focus in/out, Escape, a second tap on the shortcut, the
+  no-share clipboard fallback, a fresh panel after a fallback, and that the panel
   sits below the wrapped bar at 390px. Also relaxed a pre-existing paused-time check
   that demanded exactly 30:00 while a second can pass between planting the anchor and
   clicking pause.
