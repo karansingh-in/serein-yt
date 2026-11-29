@@ -422,6 +422,17 @@ files. Cozy contrast measured by hand: text 7.0–15.4:1, accent 6.0:1 light and
 dark. Screenshots: `docs/screens/cozy-ipad-landscape-light.png`,
 `docs/screens/saved-phone-dark.png`, `docs/screens/watch-ipad-landscape-light.png`.
 
+## Tap feedback (2026-11-29)
+
+Every tap now acknowledges itself. Links and buttons scale to 0.985 on `:active`;
+buttons, tabs and pills also tilt 1°, and cards and rows settle to 0.985 with their
+hover lift removed. The transition is 120 ms of transform only; reduced motion removes
+the transform entirely. No bounce, no new colour or dependency, and SPEC needed no
+change. `scripts/smoke.mjs` presses a card and requires a non-`none` computed transform.
+
+Checks: typecheck clean, tests 40/40, `lint:design` passes, `smoke` passes, `shots` 78
+files. Short design: `docs/superpowers/specs/2026-11-29-tap-feedback-design.md`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -460,6 +471,8 @@ dark. Screenshots: `docs/screens/cozy-ipad-landscape-light.png`,
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-29 — Added a short squish-and-tilt press state to every control and card,
+  with reduced-motion opt-out and a smoke assertion.
 - 2026-11-29 — Built Saved lectures, the fixed daily line, "bda kro video", the cozy
   window mood with sparkles, restrained motion and vertical chapters; SPEC §4/§5.6
   amended, 78 screenshots.

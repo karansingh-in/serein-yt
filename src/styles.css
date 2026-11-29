@@ -343,7 +343,8 @@ img {
   transition:
     color 150ms var(--ease),
     border-color 150ms var(--ease),
-    background-color 150ms var(--ease);
+    background-color 150ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .free:hover {
@@ -394,7 +395,8 @@ img {
   cursor: pointer;
   transition:
     color 150ms var(--ease),
-    background-color 150ms var(--ease);
+    background-color 150ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .icon-btn[hidden] {
@@ -578,7 +580,8 @@ img {
   white-space: nowrap;
   transition:
     color 150ms var(--ease),
-    background-color 200ms var(--ease);
+    background-color 200ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .tab:hover {
@@ -639,7 +642,7 @@ img {
 
 .card:active {
   opacity: 0.7;
-  transform: none;
+  transform: translateY(0) scale(0.985);
 }
 
 .thumb {
@@ -873,7 +876,8 @@ img {
   transition:
     color 150ms var(--ease),
     border-color 150ms var(--ease),
-    background-color 150ms var(--ease);
+    background-color 150ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .chapter:hover {
@@ -958,7 +962,7 @@ img {
 .watch__save:active,
 .btn:active,
 #free:active {
-  transform: scale(0.97);
+  transform: scale(0.96) rotate(-1deg);
 }
 
 .watch__save.is-saved {
@@ -1004,7 +1008,9 @@ img {
   color: var(--bg);
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity 150ms var(--ease);
+  transition:
+    opacity 150ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .btn:hover {
@@ -1212,7 +1218,9 @@ html.is-locked {
   gap: 28px;
   align-items: start;
   text-decoration: none;
-  transition: opacity 120ms var(--ease);
+  transition:
+    opacity 120ms var(--ease),
+    transform 120ms var(--ease);
 }
 
 .row:active {
@@ -1376,6 +1384,19 @@ html.is-locked {
   animation: none;
 }
 
+/* every tap: a short squish; no bounce, no layout movement */
+:is(a, button):active {
+  transform: scale(0.985);
+}
+
+:is(button, .tab):active {
+  transform: scale(0.96) rotate(-1deg);
+}
+
+.row:active {
+  transform: scale(0.985);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1383,5 +1404,11 @@ html.is-locked {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+  }
+
+  :is(a, button):active,
+  .card:active,
+  .row:active {
+    transform: none !important;
   }
 }

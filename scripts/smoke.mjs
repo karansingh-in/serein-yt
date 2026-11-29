@@ -21,6 +21,16 @@ await withBrowser(async (browser) => {
   const total = await page.locator('.card').count();
   check(total > 0, `home rendered no cards (${total})`);
 
+  // every tap acknowledges the press, including cards
+  const firstCard = page.locator('.card').first();
+  const cardBox = await firstCard.boundingBox();
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+  await page.mouse.down();
+  const pressed = await firstCard.evaluate((element) => getComputedStyle(element).transform);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  check(pressed !== 'none', 'tapping a card has no press feedback');
+
   await page.getByRole('link', { name: 'Zoology' }).click();
   await page.waitForURL(/topic=zoology/);
   const filtered = await page.locator('.card').count();
