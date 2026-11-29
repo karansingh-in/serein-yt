@@ -7,6 +7,7 @@ import {
   interleave,
   matchesRules,
   parseISODuration,
+  studyAllowed,
 } from '../api/filters';
 
 describe('parseISODuration', () => {
@@ -100,5 +101,61 @@ describe('decodeEntities', () => {
   it('leaves anything it does not recognise alone', () => {
     expect(decodeEntities('&unknown; & 5 < 6')).toBe('&unknown; & 5 < 6');
     expect(decodeEntities('')).toBe('');
+  });
+});
+
+describe('studyAllowed', () => {
+  const channels = ['Physics Wallah', 'PW', 'Unacademy'];
+  const terms = ['neet', 'test series', 'physics'];
+  const blocked = ['big boss', 'bigg boss', 'bb'];
+
+  it('keeps allowlisted study channels', () => {
+    expect(
+      studyAllowed(
+        { title: 'Something on PW', channel: 'PW NEET', description: '' },
+        channels,
+        terms,
+        blocked,
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a blocked title even from an allowed channel', () => {
+    expect(
+      studyAllowed(
+        { title: 'Bigg Boss special', channel: 'PW', description: '' },
+        channels,
+        terms,
+        blocked,
+      ),
+    ).toBe(false);
+  });
+
+  it('lets a study title through from an unknown channel', () => {
+    expect(
+      studyAllowed(
+        { title: 'NEET test series mock', channel: 'Someone', description: '' },
+        channels,
+        terms,
+        blocked,
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects unrelated titles from unknown channels', () => {
+    expect(
+      studyAllowed(
+        { title: 'Cricket highlights', channel: 'Sports TV', description: '' },
+        channels,
+        terms,
+        blocked,
+      ),
+    ).toBe(false);
+  });
+
+  it('allows everything when no lists are configured', () => {
+    expect(
+      studyAllowed({ title: 'Anything', channel: 'Anyone', description: '' }, [], [], []),
+    ).toBe(true);
   });
 });

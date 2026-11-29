@@ -6,9 +6,9 @@ import {
   decodeEntities,
   dedupe,
   hasPhrase,
-  hasPrefix,
   matchesRules,
   parseISODuration,
+  studyAllowed,
 } from './filters.js';
 import type { Topic, Video } from './filters';
 
@@ -25,6 +25,7 @@ const config = appConfig as unknown as {
   appName: string;
   channels: string[];
   blocked?: string[];
+  study?: string[];
   topics: Topic[];
   limits: Limits;
 };
@@ -128,6 +129,7 @@ async function fetchTopic(topic: Topic, limits: Limits): Promise<Video[]> {
     };
 
     if (!matchesRules(video, topic.include, topic.exclude)) continue;
+    if (!studyAllowed(video, [], [], config.blocked ?? [])) continue;
     kept.push(video);
   }
 
@@ -172,26 +174,25 @@ async function searchVideos(
     // Embeddable is playback, not content: every row has to play in this app.
     if (!detail || detail.status?.embeddable === false) continue;
     const info = detail.snippet ?? {};
-    const title = decodeEntities(info.title ?? snippet.title ?? '');
-    // Reality-show noise stays out of search, in English and Hindi, unless the
-    // owner's daily unrestricted window is running.
-    if (!free) {
-      const blocked = config.blocked ?? [];
-      const noise = blocked.some((phrase) =>
-        phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
-      );
-      if (noise) continue;
-    }
-    kept.push({
+    const video: Video = {
       id,
-      title,
+      title: decodeEntities(info.title ?? snippet.title ?? ''),
       channel: decodeEntities(info.channelTitle ?? snippet.channelTitle ?? ''),
       channelId: info.channelId ?? snippet.channelId ?? '',
       durationSec: parseISODuration(detail.contentDetails?.duration ?? ''),
       publishedAt: info.publishedAt ?? snippet.publishedAt ?? '',
       description: decodeEntities(info.description ?? snippet.description ?? ''),
       thumbnail: snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? '',
-    });
+    };
+    // Everything outside a study channel or study phrase stays out of search unless
+    // the owner's daily unrestricted window is running.
+    if (
+      !free &&
+      !studyAllowed(video, config.channels, config.study ?? [], config.blocked ?? [])
+    ) {
+      continue;
+    }
+    kept.push(video);
   }
   return kept;
 }
@@ -203,7 +204,10 @@ const channelSlug = (name: string) =>
     .replace(/^-|-$/g, '');
 
 /** A whole channel, newest first, with no topic or channel rules. */
-async function fetchChannel(id: string): Promise<{ title: string; items: Video[] } | null> {
+async function fetchChannel(
+  id: string,
+  free = false,
+): Promise<{ title: string; items: Video[] } | null> {
   const info = await call('channels', { part: 'snippet,contentDetails', id });
   const channel = (info.items ?? [])[0];
   if (!channel) return null;
@@ -233,7 +237,7 @@ async function fetchChannel(id: string): Promise<{ title: string; items: Video[]
     const detail = byId.get(videoId);
     if (!detail || detail.status?.embeddable === false) continue;
     const snippet = detail.snippet ?? {};
-    items.push({
+    const video: Video = {
       id: videoId,
       title: decodeEntities(snippet.title ?? ''),
       channel: decodeEntities(snippet.channelTitle ?? title),
@@ -241,9 +245,15 @@ async function fetchChannel(id: string): Promise<{ title: string; items: Video[]
       durationSec: parseISODuration(detail.contentDetails?.duration ?? ''),
       publishedAt: snippet.publishedAt ?? '',
       description: decodeEntities(snippet.description ?? ''),
-      thumbnail:
-        snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? '',
-    });
+      thumbnail: snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? '',
+    };
+    if (
+      !free &&
+      !studyAllowed(video, config.channels, config.study ?? [], config.blocked ?? [])
+    ) {
+      continue;
+    }
+    items.push(video);
   }
   return { title, items };
 }
@@ -277,17 +287,9 @@ async function fetchOne(id: string, free = false): Promise<Video | null> {
   const detail = (details.items ?? [])[0];
   if (!detail || detail.status?.embeddable === false) return null;
   const info = detail.snippet ?? {};
-  const title = decodeEntities(info.title ?? '');
-  if (!free) {
-    const blocked = config.blocked ?? [];
-    const noise = blocked.some((phrase) =>
-      phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
-    );
-    if (noise) return null;
-  }
-  return {
+  const video: Video = {
     id,
-    title,
+    title: decodeEntities(info.title ?? ''),
     channel: decodeEntities(info.channelTitle ?? ''),
     channelId: info.channelId ?? '',
     durationSec: parseISODuration(detail.contentDetails?.duration ?? ''),
@@ -295,6 +297,13 @@ async function fetchOne(id: string, free = false): Promise<Video | null> {
     description: decodeEntities(info.description ?? ''),
     thumbnail: info.thumbnails?.high?.url ?? info.thumbnails?.medium?.url ?? '',
   };
+  if (
+    !free &&
+    !studyAllowed(video, config.channels, config.study ?? [], config.blocked ?? [])
+  ) {
+    return null;
+  }
+  return video;
 }
 
 function fail(res: ServerResponse, error: unknown) {
@@ -351,7 +360,7 @@ export default async function handler(req: Req, res: ServerResponse) {
         : send(res, 404, { error: 'unknown_channel' }, 'no-store');
     }
     try {
-      const found = await fetchChannel(channelId);
+      const found = await fetchChannel(channelId, free);
       return found
         ? send(res, 200, { ...found, fetchedAt: Date.now(), source: 'api' }, cache)
         : send(res, 404, { error: 'unknown_channel' }, 'no-store');

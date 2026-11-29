@@ -88,6 +88,29 @@ export function channelAllowed(channel: string, allow: string[] = []): boolean {
   return allow.some((entry) => hasPhrase(channel, entry));
 }
 
+/**
+ * The one content boundary: outside the unrestricted window a video must come from an
+ * allowlisted study channel or mention a study phrase, and never carry a blocked title.
+ */
+export function studyAllowed(
+  video: Pick<Video, 'title' | 'channel' | 'description'>,
+  channels: string[] = [],
+  study: string[] = [],
+  blocked: string[] = [],
+): boolean {
+  const title = video.title ?? '';
+  if (
+    blocked.some((phrase) =>
+      phrase.length <= 2 ? hasPrefix(title, phrase) : hasPhrase(title, phrase),
+    )
+  ) {
+    return false;
+  }
+  if (channelAllowed(video.channel ?? '', channels)) return true;
+  const text = `${title}\n${video.description ?? ''}`;
+  return study.some((phrase) => hasPhrase(text, phrase));
+}
+
 export function dedupe<T extends { id: string }>(items: T[]): T[] {
   const seen = new Set<string>();
   return items.filter((item) => {
