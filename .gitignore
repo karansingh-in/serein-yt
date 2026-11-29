@@ -5,5 +5,6 @@ dist
 docs/screens
 .vercel
 test-results
+.superpowers
 
 *.zip
