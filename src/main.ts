@@ -224,6 +224,7 @@ let webSearch: {
   loading: boolean;
   failed: false | 'quota' | 'other';
   reason?: 'not_study';
+  fromSaved?: boolean;
 } | null = null;
 
 function remember(items: Video[]) {
@@ -407,9 +408,13 @@ function renderSearch(gen: number, url: URL) {
 
   if (localOnly) {
     webSearch = null;
-  } else if (query && (!webSearch || webSearch.key !== key)) {
+  } else if (
+    query &&
+    (!webSearch || webSearch.key !== key || (forced && webSearch.fromSaved))
+  ) {
+    // `web=1` means the owner pressed Search online: never serve a saved answer.
     // v2: answers cached before the query-unlock rule are missing rows, so they are ignored.
-    const saved = readSaved(`search:v2:${key}`);
+    const saved = forced ? null : readSaved(`search:v2:${key}`);
     if (saved) {
       webSearch = {
         key,
@@ -417,10 +422,11 @@ function renderSearch(gen: number, url: URL) {
         loading: false,
         failed: false,
         reason: saved.reason,
+        fromSaved: true,
       };
       remember(saved.items);
     } else {
-      webSearch = { key, items: [], loading: true, failed: false };
+      webSearch = { key, items: [], loading: true, failed: false, fromSaved: false };
       fetchSearch(query, sort, free)
         .then((result) => {
           if (webSearch?.key === key) {
@@ -430,6 +436,7 @@ function renderSearch(gen: number, url: URL) {
               loading: false,
               failed: false,
               reason: result.reason,
+              fromSaved: false,
             };
             remember(result.items);
             writeSaved(`search:v2:${key}`, result);

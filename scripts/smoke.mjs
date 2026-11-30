@@ -369,7 +369,7 @@ await withBrowser(async (browser) => {
   });
   const cacheUrls = [];
   cachePage.on('request', (request) => cacheUrls.push(request.url()));
-  await cachePage.goto(BASE + '/search?q=cacheprobe&web=1', { waitUntil: 'networkidle' });
+  await cachePage.goto(BASE + '/search?q=cacheprobe', { waitUntil: 'networkidle' });
   check(
     (await cachePage.locator('.row', { hasText: 'Cached gravity lecture' }).count()) === 1,
     'a 12-hour-old saved search did not load',
@@ -408,7 +408,7 @@ await withBrowser(async (browser) => {
       }),
     );
   });
-  await shramPage.goto(BASE + '/search?q=nonstudyprobe&web=1', { waitUntil: 'networkidle' });
+  await shramPage.goto(BASE + '/search?q=nonstudyprobe', { waitUntil: 'networkidle' });
   check((await shramPage.innerText('body')).includes(shramText), 'the custom non-study message was missing');
   await shramContext.close();
 
@@ -462,6 +462,54 @@ await withBrowser(async (browser) => {
     'Search online did not send a request',
   );
   await localContext.close();
+
+  // Search online must force the network even when both a local and a saved answer exist
+  const bothContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const bothPage = await bothContext.newPage();
+  await bothPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await bothPage.evaluate(() => {
+    const video = (id, title) => ({
+      id,
+      title,
+      channel: 'Physics Wallah',
+      channelId: 'pw',
+      description: 'A saved NEET lecture.',
+      thumbnail: '',
+      durationSec: 3600,
+      publishedAt: new Date().toISOString(),
+    });
+    localStorage.setItem(
+      'serein:v1:physics',
+      JSON.stringify({
+        items: [video('both-local', 'Combinedprobe local lecture')],
+        fetchedAt: Date.now(),
+        source: 'api',
+      }),
+    );
+    localStorage.setItem(
+      'serein:v1:saved:search:v2:relevance\ncombinedprobe\nsafe',
+      JSON.stringify({
+        items: [video('both-saved', 'Combinedprobe saved lecture')],
+        fetchedAt: Date.now(),
+        source: 'api',
+      }),
+    );
+  });
+  await bothPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const bothUrls = [];
+  bothPage.on('request', (request) => bothUrls.push(request.url()));
+  await bothPage.goto(BASE + '/search?q=combinedprobe', { waitUntil: 'networkidle' });
+  check(
+    (await bothPage.locator('.row', { hasText: 'Combinedprobe local lecture' }).count()) === 1,
+    'the local answer did not win over the saved answer',
+  );
+  await bothPage.getByText('Search online').click();
+  await bothPage.waitForLoadState('networkidle');
+  check(
+    bothUrls.some((url) => url.includes('/api/videos') && url.includes('q=combinedprobe')),
+    'Search online reused a saved answer instead of forcing a call',
+  );
+  await bothContext.close();
 
   // Search Refresh is explicit and bypasses the saved answer
   const refreshSearchContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });

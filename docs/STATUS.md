@@ -515,6 +515,9 @@ Owner gave two exact Hinglish messages and chose three of the four proposed quot
   confirmation, and Refresh all / Cancel / Escape are explicit. No modal or overlay.
 - Untaken ideas are in `docs/PROPOSALS.md`: six-in-one feed, a local-match threshold and a
   server-side search cache.
+- Review fix: `web=1` now bypasses the saved-answer lookup as well as local topics, so
+  "Search online" always sends a request. A smoke case plants both a matching topic and a
+  saved answer under the same key to pin it.
 
 Checks: typecheck clean, tests 55/55, `lint:design` passes, `smoke` passes (both exact
 strings, local-first with no API call, Search Refresh, two-step Refresh all, one-step
@@ -571,7 +574,8 @@ subject Refresh, Escape and Cancel spending nothing), `shots` 86 files. Screensh
 ## Session log
 - 2026-11-30 — Added the two verbatim search messages, local-first search with no
   threshold, 24-hour search caches with an explicit Refresh, and a two-step Refresh all;
-  3 new unit tests, smoke cases and two error-state screenshots.
+  3 new unit tests, smoke cases and two error-state screenshots. A fresh branch review
+  found "Search online" still honouring a saved answer; fixed with a regression smoke case.
 - 2026-11-30 — Added the study-only gate: one shared `studyAllowed` predicate, applied to
   search, channel pages, deep links, cached rows and Saved; `free=1` lifts it; 5 new unit
   tests, a smoke case and fixture subject prefixes.

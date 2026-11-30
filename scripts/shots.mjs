@@ -111,7 +111,7 @@ await withBrowser(async (browser) => {
       JSON.stringify({ items: [], fetchedAt: Date.now(), source: 'api', reason: 'not_study' }),
     );
   });
-  await errorPage.goto(BASE + '/search?q=nonstudyprobe&web=1', { waitUntil: 'networkidle' });
+  await errorPage.goto(BASE + '/search?q=nonstudyprobe', { waitUntil: 'networkidle' });
   const studyFile = `${OUT}/search-not-study-phone-dark.png`;
   await errorPage.screenshot({ path: studyFile, fullPage: true });
   console.log(studyFile);
