@@ -343,6 +343,43 @@ await withBrowser(async (browser) => {
   await context.setOffline(false);
   offline = false;
 
+  // a search answer younger than a day still loads without spending another search
+  const cacheContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const cachePage = await cacheContext.newPage();
+  await cachePage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await cachePage.evaluate(() => {
+    const video = {
+      id: 'cache-01',
+      title: 'Cached gravity lecture',
+      channel: 'Physics Wallah',
+      channelId: 'pw',
+      description: 'A saved NEET lecture.',
+      thumbnail: '',
+      durationSec: 3600,
+      publishedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(
+      'serein:v1:saved:search:v2:relevance\ncacheprobe\nsafe',
+      JSON.stringify({
+        items: [video],
+        fetchedAt: Date.now() - 12 * 3600_000,
+        source: 'api',
+      }),
+    );
+  });
+  const cacheUrls = [];
+  cachePage.on('request', (request) => cacheUrls.push(request.url()));
+  await cachePage.goto(BASE + '/search?q=cacheprobe&web=1', { waitUntil: 'networkidle' });
+  check(
+    (await cachePage.locator('.row', { hasText: 'Cached gravity lecture' }).count()) === 1,
+    'a 12-hour-old saved search did not load',
+  );
+  check(
+    !cacheUrls.some((url) => url.includes('/api/videos') && url.includes('q=cacheprobe')),
+    'a saved search younger than a day spent another search',
+  );
+  await cacheContext.close();
+
   // daily unrestricted window: counts only while running, survives a new tab and a reload
   check(
     (await page.locator('#free-time').innerText()) === '40:00',

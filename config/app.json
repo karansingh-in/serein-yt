@@ -238,6 +238,8 @@
     "searchResults": 20,
     "minDurationSec": 180,
     "cacheHours": 6,
+    "searchCacheHours": 24,
+    "savedSearches": 20,
     "manualRefreshMinutes": 60
   }
 }

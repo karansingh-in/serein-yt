@@ -7,6 +7,8 @@ export type Limits = {
   searchResults: number;
   minDurationSec: number;
   cacheHours: number;
+  searchCacheHours: number;
+  savedSearches: number;
   manualRefreshMinutes: number;
 };
 
@@ -27,6 +29,7 @@ export type TopicState = {
   fetchedAt: number;
   source: 'api' | 'fixtures';
   error?: boolean;
+  reason?: 'not_study';
 };
 
 export type ChannelState = TopicState & { title: string };
@@ -68,22 +71,24 @@ export function writeCache(topicId: string, state: TopicState) {
   }
 }
 
-export function isStale(state: TopicState) {
-  return Date.now() - state.fetchedAt > app.limits.cacheHours * 3_600_000;
+export function isStale(state: TopicState, hours = app.limits.cacheHours) {
+  return Date.now() - state.fetchedAt > hours * 3_600_000;
 }
 
 const SAVED = 'saved:';
-const SAVED_MAX = 8;
 
 /** Search, channel and single-video answers, kept so a reload costs no quota. */
-export function readSaved<T extends TopicState = TopicState>(key: string): T | null {
+export function readSaved<T extends TopicState = TopicState>(
+  key: string,
+  hours = app.limits.searchCacheHours,
+): T | null {
   const state = readCache(SAVED + key);
-  return state && !isStale(state) ? (state as T) : null;
+  return state && !isStale(state, hours) ? (state as T) : null;
 }
 
 export function writeSaved(key: string, state: TopicState) {
-  // Trim first, so a full store still has room for this answer; the cap stays at eight.
-  pruneSaved(SAVED_MAX - 1);
+  // Trim first, so a full store still has room for this answer.
+  pruneSaved(app.limits.savedSearches - 1);
   writeCache(SAVED + key, state);
 }
 
@@ -121,6 +126,7 @@ export const fetchSearch = (
   text: string,
   sort: 'relevance' | 'newest' = 'relevance',
   free = false,
+  refresh = false,
 ) => {
   // `gate` is not read by the handler; it only keeps answers fetched under the old study
   // gate out of the CDN cache for one hour after this rule changed. (`v` would be taken
@@ -128,6 +134,7 @@ export const fetchSearch = (
   const params: Record<string, string> = { q: text, gate: '2' };
   if (sort === 'newest') params.sort = sort;
   if (free) params.free = '1';
+  if (refresh) params.refresh = '1';
   return request(params);
 };
 
