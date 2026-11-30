@@ -123,6 +123,11 @@ function rowList(items: Video[], opened: Set<string>) {
 
 const dailyLine = () => '13 ghante pdh kr dikhaungi, aaj tum dekh lena';
 
+const QUOTA_MESSAGE =
+  'raat 12 bje ke baad se aur search kr skti ho, sorry agar tum yeh message dekh rhi pr free plan me limited searches rehte h, raat tk wait karlo, please. agar nhi ho payega toh mujhe msg kro mai youtube allow kr dunga, cutu';
+const NOT_STUDY_MESSAGE =
+  'Shram aati h? yeh pdhai ka time h na. enjoyment ke liye 40:00 ko on krlo';
+
 function feedHead(title: string, sub: string, nav: string, action = '', line = '') {
   return `<header class="feed-head">
       <div class="feed-top">
@@ -206,15 +211,24 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
       </section>`
     : '';
 
+  const refreshAction = activeId
+    ? `<button class="btn btn--small" type="button" data-action="refresh" data-topic="${activeId}">Refresh</button>`
+    : '<button class="btn btn--small" type="button" data-action="refresh-all">Refresh all</button>';
+
   return `<div class="view page">
       ${feedHead(
         label,
         items.length ? `${items.length} videos, newest first` : 'Newest videos from your channels',
         tabs(activeId, (id) => (id ? `/?topic=${id}` : '/')),
-        '<button class="btn btn--small" type="button" data-action="refresh-all">Refresh</button>',
+        refreshAction,
         dailyLine(),
       )}
       <p class="note" id="feed-note" role="status" hidden></p>
+      <div id="refresh-confirm" hidden>
+        <p class="note">Refresh all six topics? It uses today's search limit.</p>
+        <button class="btn btn--small" type="button" data-action="refresh-all-confirm">Refresh all</button>
+        <button class="link" type="button" data-action="refresh-all-cancel">Cancel</button>
+      </div>
       ${notice}${offline}${sample}
       ${resume}
       ${body}
@@ -434,7 +448,14 @@ export type SearchView = {
   query: string;
   sort: SearchSort;
   local: Video[];
-  web: { items: Video[]; loading: boolean; failed: false | 'quota' | 'other' } | null;
+  localOnly: boolean;
+  forced: boolean;
+  web: {
+    items: Video[];
+    loading: boolean;
+    failed: false | 'quota' | 'other';
+    reason?: 'not_study';
+  } | null;
 };
 
 export function search(state: State, view: SearchView) {
@@ -451,7 +472,7 @@ export function search(state: State, view: SearchView) {
   const web = view.web;
   const failedText =
     web?.failed === 'quota'
-      ? 'The daily search quota is used up. It resets at midnight Pacific.'
+      ? QUOTA_MESSAGE
       : "Couldn't reach search. Check the connection and try again.";
 
   let count = '';
@@ -462,18 +483,26 @@ export function search(state: State, view: SearchView) {
         <p class="empty__title">Search anything</p>
         <p class="empty__note">Chapters, topics, channels. Results come straight from YouTube.</p>
       </div>`;
+  } else if (view.localOnly) {
+    count = `${view.local.length} ${view.local.length === 1 ? 'video' : 'videos'} from your topics`;
+    body = `<div class="rows">${rows(view.local)}</div>`;
   } else if (!web || web.loading) {
     count = 'Searching…';
     body = `<div class="rows" aria-busy="true">${skeletons}</div>`;
   } else if (web.failed) {
     body = view.local.length
-      ? `<p class="note" role="status">${failedText} Showing what's saved on your topics.</p>
+      ? `<p class="note" role="status">${failedText}</p>
+        <p class="note">Showing what's saved on your topics.</p>
         <div class="rows">${rows(view.local)}</div>`
       : `<div class="empty"><p class="empty__title" role="status">Search is unavailable</p><p class="empty__note">${failedText}</p></div>`;
   } else if (web.items.length === 0) {
     body = `<div class="empty">
-        <p class="empty__title">No results for “${esc(view.query)}”</p>
-        <p class="empty__note">Try a shorter phrase, like “gravitation” instead of the full chapter name.</p>
+        <p class="empty__title">No study results for “${esc(view.query)}”</p>
+        <p class="empty__note" role="status">${
+          web.reason === 'not_study'
+            ? NOT_STUDY_MESSAGE
+            : 'Try a shorter phrase, like “gravitation” instead of the full chapter name.'
+        }</p>
       </div>`;
   } else {
     count = `${web.items.length} ${web.items.length === 1 ? 'video' : 'videos'}`;
@@ -492,10 +521,24 @@ export function search(state: State, view: SearchView) {
             ([id, label]) =>
               `<a class="seg" href="/search?q=${encodeURIComponent(view.query)}${
                 id === 'newest' ? '&sort=newest' : ''
-              }" data-link${view.sort === id ? ' aria-current="page"' : ''}>${label}</a>`,
+              }${view.forced ? '&web=1' : ''}" data-link${
+                view.sort === id ? ' aria-current="page"' : ''
+              }>${label}</a>`,
           )
           .join('')}
       </div>`
+    : '';
+
+  const searchActions = view.query
+    ? `<div class="search__actions">${
+        view.localOnly
+          ? `<a class="link" data-link href="/search?q=${encodeURIComponent(view.query)}${
+              view.sort === 'newest' ? '&sort=newest' : ''
+            }&web=1">Search online</a>`
+          : web && !web.loading && !web.failed
+            ? '<button class="link" type="button" data-action="search-refresh">Refresh</button>'
+            : ''
+      }</div>`
     : '';
 
   return `<div class="view page">
@@ -504,6 +547,7 @@ export function search(state: State, view: SearchView) {
           ? `<div class="search-head">
         <h1 class="search__title">${esc(view.query)}</h1>
         ${sortControl}
+        ${searchActions}
       </div>`
           : ''
       }

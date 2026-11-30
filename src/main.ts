@@ -223,6 +223,7 @@ let webSearch: {
   items: Video[];
   loading: boolean;
   failed: false | 'quota' | 'other';
+  reason?: 'not_study';
 } | null = null;
 
 function remember(items: Video[]) {
@@ -384,33 +385,52 @@ function renderSearch(gen: number, url: URL) {
   const query = (url.searchParams.get('q') ?? '').trim();
   const sort: views.SearchSort = url.searchParams.get('sort') === 'newest' ? 'newest' : 'relevance';
   const free = freeAllowed();
+  const forced = url.searchParams.get('web') === '1';
   const key = `${sort}\n${query}\n${free ? 'free' : 'safe'}`;
+  const local = query && !forced ? visibleSearch(localSearch(query), query) : [];
+  const localOnly = local.length > 0;
 
   const paint = () => {
     if (gen !== generation) return;
     main.innerHTML = views.search(state, {
       query,
       sort,
-      local: query ? visibleSearch(localSearch(query), query) : [],
+      local,
+      localOnly,
+      forced,
       web:
-        webSearch && webSearch.key === key
+        webSearch && webSearch.key === key && !localOnly
           ? { ...webSearch, items: visibleSearch(webSearch.items, query) }
           : null,
     });
   };
 
-  if (query && (!webSearch || webSearch.key !== key)) {
+  if (localOnly) {
+    webSearch = null;
+  } else if (query && (!webSearch || webSearch.key !== key)) {
     // v2: answers cached before the query-unlock rule are missing rows, so they are ignored.
     const saved = readSaved(`search:v2:${key}`);
     if (saved) {
-      webSearch = { key, items: saved.items, loading: false, failed: false };
+      webSearch = {
+        key,
+        items: saved.items,
+        loading: false,
+        failed: false,
+        reason: saved.reason,
+      };
       remember(saved.items);
     } else {
       webSearch = { key, items: [], loading: true, failed: false };
       fetchSearch(query, sort, free)
         .then((result) => {
           if (webSearch?.key === key) {
-            webSearch = { key, items: result.items, loading: false, failed: false };
+            webSearch = {
+              key,
+              items: result.items,
+              loading: false,
+              failed: false,
+              reason: result.reason,
+            };
             remember(result.items);
             writeSaved(`search:v2:${key}`, result);
           }
@@ -759,11 +779,71 @@ main.addEventListener('click', (event) => {
     return;
   }
 
+  if (action === 'search-refresh') {
+    const url = new URL(location.href);
+    const query = (url.searchParams.get('q') ?? '').trim();
+    if (!query) return;
+    const sort: views.SearchSort = url.searchParams.get('sort') === 'newest' ? 'newest' : 'relevance';
+    const free = freeAllowed();
+    const key = `${sort}\n${query}\n${free ? 'free' : 'safe'}`;
+    webSearch = { key, items: [], loading: true, failed: false };
+    render();
+    void fetchSearch(query, sort, free, true)
+      .then((result) => {
+        if (webSearch?.key !== key) return;
+        webSearch = {
+          key,
+          items: result.items,
+          loading: false,
+          failed: false,
+          reason: result.reason,
+        };
+        remember(result.items);
+        writeSaved(`search:v2:${key}`, result);
+        render();
+      })
+      .catch((error: unknown) => {
+        if (webSearch?.key !== key) return;
+        webSearch = {
+          key,
+          items: [],
+          loading: false,
+          failed:
+            error instanceof Error && error.message === 'quota_exceeded' ? 'quota' : 'other',
+        };
+        render();
+      });
+    return;
+  }
+
+  const confirm = document.getElementById('refresh-confirm');
+
   if (action === 'refresh-all') {
     const url = new URL(location.href);
     const activeId = url.pathname === '/' ? url.searchParams.get('topic') : null;
-    const ids = activeId ? [activeId] : app.topics.map((topic) => topic.id);
-    const allowed = ids.filter(canRefresh);
+    if (activeId) {
+      if (!canRefresh(activeId)) return;
+      markRefresh(activeId);
+      target.setAttribute('aria-busy', 'true');
+      void loadTopic(activeId, true).then(render);
+      return;
+    }
+    if (confirm) {
+      confirm.hidden = false;
+      confirm.querySelector<HTMLElement>('[data-action="refresh-all-confirm"]')?.focus();
+    }
+    return;
+  }
+
+  if (action === 'refresh-all-cancel') {
+    if (confirm) confirm.hidden = true;
+    document.querySelector<HTMLElement>('[data-action="refresh-all"]')?.focus();
+    return;
+  }
+
+  if (action === 'refresh-all-confirm') {
+    if (confirm) confirm.hidden = true;
+    const allowed = app.topics.map((topic) => topic.id).filter(canRefresh);
     const note = document.getElementById('feed-note');
     if (allowed.length === 0) {
       if (note) {
@@ -772,8 +852,9 @@ main.addEventListener('click', (event) => {
       }
       return;
     }
-    target.setAttribute('aria-busy', 'true');
-    target.textContent = 'Refreshing…';
+    const button = document.querySelector<HTMLElement>('[data-action="refresh-all"]');
+    button?.setAttribute('aria-busy', 'true');
+    if (button) button.textContent = 'Refreshing…';
     allowed.forEach(markRefresh);
     void Promise.all(allowed.map((id) => loadTopic(id, true))).then(render);
     return;
@@ -798,6 +879,12 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (installGuide && !installGuide.hidden) {
     setGuide(false);
+    return;
+  }
+  const confirm = document.getElementById('refresh-confirm');
+  if (confirm && !confirm.hidden) {
+    confirm.hidden = true;
+    document.querySelector<HTMLElement>('[data-action="refresh-all"]')?.focus();
     return;
   }
   if (document.querySelector('.watch.is-max')) setMaximized(false);

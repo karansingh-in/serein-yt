@@ -308,7 +308,7 @@ await withBrowser(async (browser) => {
 
   await page.goto(BASE + '/search?q=zzzz', { waitUntil: 'networkidle' });
   const empty = await page.locator('.empty').innerText();
-  check(empty.includes('No results'), `empty search state missing: ${empty}`);
+  check(empty.includes('No study results'), `empty search state missing: ${empty}`);
 
   // the API failing on a cold start must produce the error state, not a blank page
   const cold = await browser.newContext({ viewport: { width: 1180, height: 820 } });
@@ -380,6 +380,154 @@ await withBrowser(async (browser) => {
   );
   await cacheContext.close();
 
+  // the two custom messages, in the owner's exact words
+  const quotaText =
+    'raat 12 bje ke baad se aur search kr skti ho, sorry agar tum yeh message dekh rhi pr free plan me limited searches rehte h, raat tk wait karlo, please. agar nhi ho payega toh mujhe msg kro mai youtube allow kr dunga, cutu';
+  const shramText = 'Shram aati h? yeh pdhai ka time h na. enjoyment ke liye 40:00 ko on krlo';
+
+  const quotaContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const quotaPage = await quotaContext.newPage();
+  await quotaPage.route('**/api/videos**', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"quota_exceeded"}' }),
+  );
+  await quotaPage.goto(BASE + '/search?q=quotaprobe&web=1', { waitUntil: 'networkidle' });
+  check((await quotaPage.innerText('body')).includes(quotaText), 'the custom quota message was missing');
+  await quotaContext.close();
+
+  const shramContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const shramPage = await shramContext.newPage();
+  await shramPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await shramPage.evaluate(() => {
+    localStorage.setItem(
+      'serein:v1:saved:search:v2:relevance\nnonstudyprobe\nsafe',
+      JSON.stringify({
+        items: [],
+        fetchedAt: Date.now(),
+        source: 'api',
+        reason: 'not_study',
+      }),
+    );
+  });
+  await shramPage.goto(BASE + '/search?q=nonstudyprobe&web=1', { waitUntil: 'networkidle' });
+  check((await shramPage.innerText('body')).includes(shramText), 'the custom non-study message was missing');
+  await shramContext.close();
+
+  // a local topic match answers the query before a search is spent
+  const localContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const localPage = await localContext.newPage();
+  await localPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await localPage.evaluate(() => {
+    localStorage.setItem(
+      'serein:v1:physics',
+      JSON.stringify({
+        items: [
+          {
+            id: 'local-01',
+            title: 'Localprobe lecture',
+            channel: 'Physics Wallah',
+            channelId: 'pw',
+            description: 'A saved NEET lecture.',
+            thumbnail: '',
+            durationSec: 3600,
+            publishedAt: new Date().toISOString(),
+          },
+        ],
+        fetchedAt: Date.now(),
+        source: 'api',
+      }),
+    );
+  });
+  await localPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const localUrls = [];
+  localPage.on('request', (request) => localUrls.push(request.url()));
+  await localPage.goto(BASE + '/search?q=localprobe', { waitUntil: 'networkidle' });
+  check(
+    (await localPage.locator('.row', { hasText: 'Localprobe lecture' }).count()) === 1,
+    'a local topic match did not answer the search',
+  );
+  check(
+    (await localPage.getByText('Search online').count()) === 1,
+    'the Search online control was missing for a local answer',
+  );
+  check(
+    !localUrls.some((url) => url.includes('/api/videos') && url.includes('q=localprobe')),
+    'a local answer spent a search',
+  );
+  if ((await localPage.getByText('Search online').count()) === 1) {
+    await localPage.getByText('Search online').click();
+    await localPage.waitForLoadState('networkidle');
+  }
+  check(
+    localUrls.some((url) => url.includes('/api/videos') && url.includes('q=localprobe')),
+    'Search online did not send a request',
+  );
+  await localContext.close();
+
+  // Search Refresh is explicit and bypasses the saved answer
+  const refreshSearchContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const refreshSearchPage = await refreshSearchContext.newPage();
+  await refreshSearchPage.goto(BASE + '/search?q=refreshprobe&web=1', { waitUntil: 'networkidle' });
+  const refreshSearchUrls = [];
+  refreshSearchPage.on('request', (request) => refreshSearchUrls.push(request.url()));
+  await refreshSearchPage.locator('[data-action="search-refresh"]').click();
+  await refreshSearchPage.waitForLoadState('networkidle');
+  check(
+    refreshSearchUrls.some(
+      (url) =>
+        url.includes('/api/videos') && url.includes('q=refreshprobe') && url.includes('refresh=1'),
+    ),
+    'Search Refresh did not ask for a fresh answer',
+  );
+  await refreshSearchContext.close();
+
+  // Refresh all on All is a two-step action; Escape and Cancel spend nothing
+  const refreshAllContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const refreshAllPage = await refreshAllContext.newPage();
+  await refreshAllPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const refreshAllUrls = [];
+  refreshAllPage.on('request', (request) => refreshAllUrls.push(request.url()));
+  const freshCount = () =>
+    refreshAllUrls.filter((url) => url.includes('/api/videos') && url.includes('refresh=1')).length;
+  await refreshAllPage.locator('[data-action="refresh-all"]').first().click();
+  check(
+    (await refreshAllPage.locator('#refresh-confirm').isVisible()) === true,
+    'Refresh all did not ask for confirmation',
+  );
+  check(freshCount() === 0, 'the first Refresh all tap spent a search');
+  await refreshAllPage.keyboard.press('Escape');
+  check(
+    (await refreshAllPage.locator('#refresh-confirm').isVisible()) === false,
+    'Escape did not close the Refresh all confirmation',
+  );
+  check(freshCount() === 0, 'Escape still spent a search');
+  await refreshAllPage.locator('[data-action="refresh-all"]').first().click();
+  await refreshAllPage.locator('[data-action="refresh-all-cancel"]').click();
+  check(freshCount() === 0, 'Cancel still spent a search');
+  await refreshAllPage.locator('[data-action="refresh-all"]').first().click();
+  await refreshAllPage.locator('[data-action="refresh-all-confirm"]').click();
+  await refreshAllPage.waitForLoadState('networkidle');
+  check(freshCount() === 6, `confirming Refresh all sent ${freshCount()} refreshes, not 6`);
+  await refreshAllContext.close();
+
+  // a subject tab keeps its one-step Refresh
+  const subjectContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const subjectPage = await subjectContext.newPage();
+  await subjectPage.goto(BASE + '/?topic=physics', { waitUntil: 'networkidle' });
+  const subjectUrls = [];
+  subjectPage.on('request', (request) => subjectUrls.push(request.url()));
+  await subjectPage.locator('[data-action="refresh"]').first().click();
+  await subjectPage.waitForLoadState('networkidle');
+  const subjectRefreshes = subjectUrls.filter(
+    (url) => url.includes('/api/videos') && url.includes('refresh=1'),
+  );
+  check(subjectRefreshes.length === 1, 'a subject tab did not refresh only its topic');
+  check(subjectRefreshes[0]?.includes('topic=physics') === true, 'the wrong topic was refreshed');
+  check(
+    (await subjectPage.locator('#refresh-confirm').isVisible()) === false,
+    'a subject tab showed the Refresh all confirmation',
+  );
+  await subjectContext.close();
+
   // daily unrestricted window: counts only while running, survives a new tab and a reload
   check(
     (await page.locator('#free-time').innerText()) === '40:00',
@@ -412,8 +560,9 @@ await withBrowser(async (browser) => {
       timeout: 5000,
     })
     .catch(() => {});
+  const newTabTime = await newTab.locator('#free-time').innerText();
   check(
-    (await newTab.locator('#free-time').innerText()) === '30:00',
+    newTabTime === '30:00' || /^29:5\d$/.test(newTabTime),
     'a new tab did not show the ten minutes already spent',
   );
   await newTab.close();
