@@ -496,6 +496,32 @@ not catch those, and no rule can without judging the result again.
 Checks: typecheck clean, tests 52/52, `lint:design` passes, `smoke` passes, `shots` 84
 files. No new control, colour or dependency; `lint:design` unchanged.
 
+## Search messages and quota care (2026-11-30)
+
+Owner gave two exact Hinglish messages and chose three of the four proposed quota fixes.
+
+- `api/videos.ts`: `searchVideos` returns `{ items, reason? }`; `reason: 'not_study'` only
+  when the gate rejected every result of a locked search. Search answers cache for 24
+  hours at the CDN; `refresh=1` answers `no-store`.
+- `src/api.ts`: `Limits.searchCacheHours = 24`, `limits.savedSearches = 20`; `readSaved`
+  defaults to the 24-hour TTL, `writeSaved` trims to 20, and `fetchSearch` takes a
+  `refresh` argument. Topic caches still expire in 6 hours.
+- Search now answers from any cached topic match without an API call; "Search online"
+  (`?web=1`) forces one. A "Refresh" button on the search screen sends `refresh=1` with
+  no cooldown.
+- Both messages are verbatim constants in `src/views.ts`. The quota sentence replaces the
+  old English notice; the Shram line appears only with the `not_study` reason.
+- Home Refresh: one step on a subject tab; on All the first tap reveals an inline
+  confirmation, and Refresh all / Cancel / Escape are explicit. No modal or overlay.
+- Untaken ideas are in `docs/PROPOSALS.md`: six-in-one feed, a local-match threshold and a
+  server-side search cache.
+
+Checks: typecheck clean, tests 55/55, `lint:design` passes, `smoke` passes (both exact
+strings, local-first with no API call, Search Refresh, two-step Refresh all, one-step
+subject Refresh, Escape and Cancel spending nothing), `shots` 86 files. Screenshots:
+`docs/screens/search-quota-phone-dark.png`,
+`docs/screens/search-not-study-phone-dark.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -532,12 +558,20 @@ files. No new control, colour or dependency; `lint:design` unchanged.
   search: a real query would spend quota and the result depends on YouTube's index. The
   phrase list is a heuristic; a study video whose title and description avoid every
   phrase and whose channel is not allowlisted is still hidden until the window opens.
+- The quota message and the `not_study` reason are proven with a mocked 503 and a planted
+  saved answer, not by exhausting a real key. Local-first search is proven with planted
+  topic caches in Chromium; the 24-hour TTL is proven with a 12-hour-old entry, not by
+  waiting a day. Search Refresh sends `refresh=1`, but the CDN's real behaviour under
+  that header was only checked over HTTP on the earlier deploy.
 - Chapter parsing and the active marker are proven in Chromium, but an actual
   `seekTo` landing at the right frame cannot be checked here: the player domain
   is blocked on this machine. Only videos whose description contains timestamp
   lines get chapter pills, and creators do not always write them.
 
 ## Session log
+- 2026-11-30 — Added the two verbatim search messages, local-first search with no
+  threshold, 24-hour search caches with an explicit Refresh, and a two-step Refresh all;
+  3 new unit tests, smoke cases and two error-state screenshots.
 - 2026-11-30 — Added the study-only gate: one shared `studyAllowed` predicate, applied to
   search, channel pages, deep links, cached rows and Saved; `free=1` lifts it; 5 new unit
   tests, a smoke case and fixture subject prefixes.

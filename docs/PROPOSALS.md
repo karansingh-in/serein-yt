@@ -73,5 +73,20 @@ History and saved positions live only in the iPad's `localStorage`, which iOS ca
 button that downloads a JSON file, and one that reads it back, would make that recoverable.
 About 30 lines.
 
+## Quota ideas not taken (2026-11-30)
+
+Three of the four proposed quota changes were built: cached topics first, 24-hour caches
+with a search Refresh, and the two-step Refresh all. These were considered and left out:
+
+- **Six-in-one feed.** Replace six topic searches with one broad search split locally:
+  100 units instead of 600 on a cold load, at the cost of fewer videos per topic and the
+  loss of the per-topic queries that currently yield 12–24 usable results each.
+- **Local-first threshold.** A minimum number of local matches before skipping the
+  network. The owner does not want one; any local match answers, and "Search online"
+  forces a fresh call.
+- **Server-side search cache in a KV store.** More control over staleness than the CDN
+  gives, but it adds a dependency and a service to configure for a single-user app. The
+  Vercel CDN already caches by URL for 24 hours.
+
 **Remaining order:** export/import progress, revision queue, time filter and hide
 watched, then the accessibility pass that the SPEC already promised.

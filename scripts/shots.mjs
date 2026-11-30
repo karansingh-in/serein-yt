@@ -83,4 +83,37 @@ await withBrowser(async (browser) => {
       await context.close();
     }
   }
+
+  // the two custom error states, at the size the owner will actually see them
+  const errorContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'dark',
+    deviceScaleFactor: 2,
+  });
+  const errorPage = await errorContext.newPage();
+  const quotaRoute = (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: '{"error":"quota_exceeded"}',
+    });
+  await errorPage.route('**/api/videos**', quotaRoute);
+  await errorPage.goto(BASE + '/search?q=quotaprobe&web=1', { waitUntil: 'networkidle' });
+  const quotaFile = `${OUT}/search-quota-phone-dark.png`;
+  await errorPage.screenshot({ path: quotaFile, fullPage: true });
+  console.log(quotaFile);
+  await errorPage.unroute('**/api/videos**', quotaRoute);
+
+  await errorPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await errorPage.evaluate(() => {
+    localStorage.setItem(
+      'serein:v1:saved:search:v2:relevance\nnonstudyprobe\nsafe',
+      JSON.stringify({ items: [], fetchedAt: Date.now(), source: 'api', reason: 'not_study' }),
+    );
+  });
+  await errorPage.goto(BASE + '/search?q=nonstudyprobe&web=1', { waitUntil: 'networkidle' });
+  const studyFile = `${OUT}/search-not-study-phone-dark.png`;
+  await errorPage.screenshot({ path: studyFile, fullPage: true });
+  console.log(studyFile);
+  await errorContext.close();
 });
