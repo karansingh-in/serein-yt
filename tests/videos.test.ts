@@ -376,4 +376,79 @@ describe('videos handler', () => {
     await handler(request({ topic: 'physics', refresh: '1' }) as never, refreshed as never);
     expect(refreshed.headers['cache-control']).toBe('no-store');
   });
+
+  it('reports not_study when the gate rejected every result', async () => {
+    process.env.YT_KEY = 'test';
+    const allOffTopic = {
+      items: [
+        { id: { videoId: 'n1' }, snippet: snippet('Cricket highlights', 'Sports TV') },
+        { id: { videoId: 'n2' }, snippet: snippet('Cooking pasta at home', 'Food Channel') },
+      ],
+    };
+    const offTopicDetails = {
+      items: ['n1', 'n2'].map((id) => ({
+        id,
+        contentDetails: { duration: 'PT20M' },
+        status: { embeddable: true, uploadStatus: 'processed' },
+        snippet: {
+          title: id === 'n1' ? 'Cricket highlights' : 'Cooking pasta at home',
+          channelTitle: id === 'n1' ? 'Sports TV' : 'Food Channel',
+          description: 'Nothing to do with study.',
+        },
+      })),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? allOffTopic : offTopicDetails),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ q: 'cricketprobe' }) as never, res as never);
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.items).toEqual([]);
+    expect(body.reason).toBe('not_study');
+  });
+
+  it('does not report not_study when a study result survives', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ q: 'cricketprobe' }) as never, res as never);
+
+    const body = JSON.parse(res.body);
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(body.reason).toBeUndefined();
+  });
+
+  it('caches a search for a day and never caches a search refresh', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const cached = fakeResponse();
+    await handler(request({ q: 'gravity' }) as never, cached as never);
+    expect(cached.headers['cache-control']).toContain('s-maxage=86400');
+    expect(cached.headers['cache-control']).toContain('stale-while-revalidate=604800');
+
+    const refreshed = fakeResponse();
+    await handler(request({ q: 'gravity', refresh: '1' }) as never, refreshed as never);
+    expect(refreshed.headers['cache-control']).toBe('no-store');
+  });
 });

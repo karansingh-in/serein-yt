@@ -146,7 +146,7 @@ async function searchVideos(
   limits: Limits,
   newest = false,
   free = false,
-): Promise<Video[]> {
+): Promise<{ items: Video[]; reason?: 'not_study' }> {
   const search = await call('search', {
     part: 'snippet',
     type: 'video',
@@ -162,7 +162,7 @@ async function searchVideos(
     .map((item: any) => ({ id: item.id?.videoId, snippet: item.snippet }))
     .filter((item: any) => Boolean(item.id));
 
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) return { items: [] };
 
   const details = await call('videos', {
     part: 'snippet,contentDetails,status',
@@ -174,6 +174,7 @@ async function searchVideos(
   // results; only the blocked list still applies. The daily window lifts both.
   const unlocked = searchUnlocked(text, config.study ?? []);
   const blocked = config.blocked ?? [];
+  let rejected = 0;
 
   const kept: Video[] = [];
   for (const { id, snippet } of candidates) {
@@ -195,12 +196,16 @@ async function searchVideos(
       if (unlocked) {
         if (blockedTitle(video.title, blocked)) continue;
       } else if (!studyAllowed(video, config.channels, config.study ?? [], blocked)) {
+        rejected += 1;
         continue;
       }
     }
     kept.push(video);
   }
-  return kept;
+  return {
+    items: kept,
+    ...(kept.length === 0 && rejected > 0 ? { reason: 'not_study' as const } : {}),
+  };
 }
 
 const channelSlug = (name: string) =>
@@ -376,7 +381,9 @@ export default async function handler(req: Req, res: ServerResponse) {
   }
 
   if (text) {
-    const cache = 'public, s-maxage=3600, stale-while-revalidate=86400';
+    const cache = refresh
+      ? 'no-store'
+      : 'public, s-maxage=86400, stale-while-revalidate=604800';
     if (!process.env.YT_KEY) {
       return send(
         res,
@@ -386,8 +393,18 @@ export default async function handler(req: Req, res: ServerResponse) {
       );
     }
     try {
-      const items = await searchVideos(text, config.limits, param('sort') === 'newest', free);
-      return send(res, 200, { items, fetchedAt: Date.now(), source: 'api' }, cache);
+      const result = await searchVideos(text, config.limits, param('sort') === 'newest', free);
+      return send(
+        res,
+        200,
+        {
+          items: result.items,
+          fetchedAt: Date.now(),
+          source: 'api',
+          ...(result.reason ? { reason: result.reason } : {}),
+        },
+        cache,
+      );
     } catch (error) {
       return fail(res, error);
     }
