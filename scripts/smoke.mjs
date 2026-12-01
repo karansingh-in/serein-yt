@@ -65,7 +65,9 @@ await withBrowser(async (browser) => {
   await mountPage.goto(BASE + '/', { waitUntil: 'networkidle' });
   await mountPage.locator('.card').first().click();
   await mountPage.waitForURL(/\/watch\//);
-  await mountPage.waitForLoadState('networkidle');
+  await mountPage.locator('.stage iframe').waitFor();
+  // The player domain is blocked here, so networkidle is not a reliable signal.
+  await mountPage.waitForTimeout(300);
   const mounts = await mountPage.evaluate(() => window.__mounts);
   check(mounts === 1, `opening a lecture mounted the player ${mounts} times`);
   check(
