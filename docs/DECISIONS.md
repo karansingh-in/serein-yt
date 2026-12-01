@@ -67,3 +67,10 @@ Record every dependency, deviation from SPEC.md, and adjusted design token, with
 - **Search TTL is 24 hours at both layers** and the trim cap is 20. Reason: repeated study queries cost nothing if the answer survives a day. `readSaved` now defaults to that TTL, so channel and deep-link answers also live a day; topic caches still use the 6-hour `isStale`.
 - **Search Refresh has no cooldown; Refresh all is two-step on All.** Reason: an explicit tap is consent to spend 100 units; the 600-unit all-topic refresh needs a confirmation, while a subject tab still has a one-tap 100-unit refresh.
 - **The six-in-one feed was not built.** Reason: the owner chose the softer options. It stays in `docs/PROPOSALS.md` with the other untaken ideas.
+
+## Watch smoothness and ten-second skips (2026-12-01)
+
+- **Skips use the official `seekTo` command, not an overlay.** Reason: events fired inside a cross-origin embed never reach the parent page, and a transparent tap layer would steal taps from YouTube's own play/pause, scrubber and ads, which the hard rules forbid. Two small buttons under the player and the left/right arrow keys call the same command the chapter pills already use. The position comes from the player's own progress reports, clamped to 0 and one second before the end.
+- **The clunky open was a double iframe mount.** `renderWatch` painted the player once from the cached video and then repainted the whole screen immediately, throwing the first iframe away. A known video is now painted once; only cold deep links paint twice (loading, then the fetched video). Proven by counting iframe insertions on a card click: 2 before, 1 after.
+- **Chapter highlighting only touches the DOM when the active chapter changes.** The player reports progress several times a second; toggling classes on every report was needless style work.
+- **A literal double-tap inside the embed was not added.** It needs an overlay over the player, which conflicts with the repo's hard rule. Left as an owner decision; see `docs/PROPOSALS.md`.

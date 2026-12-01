@@ -525,6 +525,26 @@ subject Refresh, Escape and Cancel spending nothing), `shots` 86 files. Screensh
 `docs/screens/search-quota-phone-dark.png`,
 `docs/screens/search-not-study-phone-dark.png`.
 
+## Watch smoothness and ten-second skips (2026-12-01)
+
+Owner reported a clunky viewing experience and asked for double-tap back/forward seeking.
+
+- Root cause of the clunk: `renderWatch` painted a known video, then repainted the whole
+  screen, mounting the iframe twice. Counted with a `MutationObserver` on a card click:
+  2 insertions before, 1 after. Cold deep links still paint loading then the video.
+- `paintActiveChapter` now only changes classes when the active chapter actually moves;
+  progress reports arrive several times a second.
+- Ten-second skips: `-10 s` / `+10 s` buttons under the player and the left/right arrow
+  keys call the shared `skipTen` helper, which uses the official `seekTo` command on the
+  widget channel with the position from the player's own reports. A literal double-tap
+  inside the embed is not possible without an overlay over YouTube's controls and ads, so
+  it is proposed in `docs/PROPOSALS.md` instead of built.
+- `src/progress.ts` gained pure `skipTo` (clamps at 0 and `duration - 1`), covered by 3
+  unit tests. Smoke pins one iframe mount and checks the skip controls do not remount it.
+
+Checks: typecheck clean, tests 58/58, `lint:design` passes, `smoke` passes, `shots` 86
+files. Screenshot: `docs/screens/watch-phone-dark.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -570,8 +590,15 @@ subject Refresh, Escape and Cancel spending nothing), `shots` 86 files. Screensh
   `seekTo` landing at the right frame cannot be checked here: the player domain
   is blocked on this machine. Only videos whose description contains timestamp
   lines get chapter pills, and creators do not always write them.
+- The ten-second skip commands and their clamping are unit-tested, and the one-mount
+  opening is measured in Chromium, but the real embed answering `seekTo` at the right
+  frame needs the iPad. A literal double-tap on the video was not built: it would need an
+  overlay over YouTube's own controls and ads, which the hard rules forbid.
 
 ## Session log
+- 2026-12-01 — Fixed the double iframe mount that made opening a lecture feel clunky,
+  throttled chapter repaints, and added official `-10 s` / `+10 s` controls plus arrow
+  keys; 3 new unit tests and a one-mount smoke assertion.
 - 2026-11-30 — Added the two verbatim search messages, local-first search with no
   threshold, 24-hour search caches with an explicit Refresh, and a two-step Refresh all;
   3 new unit tests, smoke cases and two error-state screenshots. A fresh branch review

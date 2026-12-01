@@ -47,6 +47,41 @@ await withBrowser(async (browser) => {
   const heading = await page.locator('.watch__title').innerText();
   check(heading === title, 'watch heading does not match the card title');
 
+  // opening a known lecture must mount the player once, not paint and throw it away
+  const mountContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  await mountContext.addInitScript(() => {
+    window.__mounts = 0;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.tagName === 'IFRAME') window.__mounts += 1;
+          if (node.querySelectorAll) window.__mounts += node.querySelectorAll('iframe').length;
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const mountPage = await mountContext.newPage();
+  await mountPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await mountPage.locator('.card').first().click();
+  await mountPage.waitForURL(/\/watch\//);
+  await mountPage.waitForLoadState('networkidle');
+  const mounts = await mountPage.evaluate(() => window.__mounts);
+  check(mounts === 1, `opening a lecture mounted the player ${mounts} times`);
+  check(
+    (await mountPage.locator('[data-action="skip"]').count()) === 2,
+    'the ten-second skip controls are missing',
+  );
+  await mountPage.locator('[data-action="skip"][data-seconds="-10"]').click();
+  await mountPage.locator('[data-action="skip"][data-seconds="10"]').click();
+  await mountPage.keyboard.press('ArrowLeft');
+  await mountPage.keyboard.press('ArrowRight');
+  check(
+    (await mountPage.evaluate(() => window.__mounts)) === 1,
+    'a skip control remounted the player',
+  );
+  await mountContext.close();
+
   // the embed is told to report progress, and a saved position is passed back to it
   const embedSrc = await page.locator('.stage iframe').getAttribute('src');
   check(

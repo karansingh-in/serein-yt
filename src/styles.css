@@ -850,6 +850,14 @@ img {
   width: 100%;
   height: 100%;
   border: 0;
+  /* Let a double tap land on the player box instead of zooming the page. */
+  touch-action: manipulation;
+}
+
+.watch__skip {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .chapters {
@@ -1171,6 +1179,7 @@ html.is-locked {
 }
 
 .watch.is-max .chapters,
+.watch.is-max .watch__skip,
 .watch.is-max .speed,
 .watch.is-max .moments,
 .watch.is-max .watch__meta,

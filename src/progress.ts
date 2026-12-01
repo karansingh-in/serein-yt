@@ -29,6 +29,19 @@ export function isFinished(progress: Progress): boolean {
   return progress.duration - progress.position <= END_GAP;
 }
 
+const SKIP = 10;
+
+/** Where a ten-second skip lands, clamped so it never seeks past either end. */
+export function skipTo(position: number, direction: -1 | 1, duration?: number): number {
+  const from = Number.isFinite(position) ? position : 0;
+  const at = from + direction * SKIP;
+  if (direction < 0) return Math.max(0, at);
+  const end = duration !== undefined && Number.isFinite(duration) && duration > 0
+    ? Math.max(0, duration - 1)
+    : undefined;
+  return end === undefined ? at : Math.min(at, end);
+}
+
 export const RATES = [1, 1.25, 1.5] as const;
 
 export function normalizeRate(value: unknown): number {

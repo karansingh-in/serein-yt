@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { isFinished, normalizeRate, readProgress, resumeAt, speedCommand } from '../src/progress';
+import {
+  isFinished,
+  normalizeRate,
+  readProgress,
+  resumeAt,
+  skipTo,
+  speedCommand,
+} from '../src/progress';
+
+describe('skipTo', () => {
+  it('moves ten seconds either way from the reported position', () => {
+    expect(skipTo(35, -1)).toBe(25);
+    expect(skipTo(35, 1)).toBe(45);
+  });
+
+  it('clamps at the start and one second before the end', () => {
+    expect(skipTo(3, -1)).toBe(0);
+    expect(skipTo(3598, 1, 3600)).toBe(3599);
+  });
+
+  it('starts from zero when the player has not reported a position', () => {
+    expect(skipTo(Number.NaN, -1)).toBe(0);
+    expect(skipTo(Number.NaN, 1)).toBe(10);
+  });
+});
 
 describe('playback rate', () => {
   it('sends the official setPlaybackRate command on the widget channel', () => {

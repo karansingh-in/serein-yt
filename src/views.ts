@@ -291,6 +291,10 @@ export function watch(
           `<button type="button" class="speed__btn" data-action="rate" data-rate="${value}" aria-pressed="${value === rate}">${value}×</button>`,
       ).join('')}
     </div>`;
+  const skip = `<div class="watch__skip" role="group" aria-label="Jump ten seconds">
+      <button class="btn btn--small" type="button" data-action="skip" data-seconds="-10" aria-label="Back ten seconds">-10 s</button>
+      <button class="btn btn--small" type="button" data-action="skip" data-seconds="10" aria-label="Forward ten seconds">+10 s</button>
+    </div>`;
   const chapters = parseChapters(video.description, video.durationSec);
   const chapterRow = chapters.length
     ? `<div class="chapters" role="group" aria-label="Chapters">
@@ -315,6 +319,7 @@ export function watch(
           allow="autoplay; fullscreen; picture-in-picture"
           allowfullscreen></iframe>
       </div>
+      ${skip}
       ${speed}
       ${chapterRow}
       <div class="moments" id="moments">${momentRows(pins, video)}</div>

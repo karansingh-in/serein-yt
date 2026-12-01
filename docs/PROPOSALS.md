@@ -88,5 +88,14 @@ with a search Refresh, and the two-step Refresh all. These were considered and l
   gives, but it adds a dependency and a service to configure for a single-user app. The
   Vercel CDN already caches by URL for 24 hours.
 
+## Literal double-tap inside the player (2026-12-01)
+
+The owner asked for a double-tap-back/forward gesture on the video. A cross-origin embed
+does not send tap events to the parent, so the only way to detect it is a transparent layer
+over the iframe. That layer would swallow taps meant for YouTube's own controls and ads,
+which the repo's hard rules forbid. The app therefore uses `-10 s` / `+10 s` buttons under
+the player and the arrow keys, both through the official `seekTo` command. If the owner
+explicitly authorises an overlay exception, this can be revisited.
+
 **Remaining order:** export/import progress, revision queue, time filter and hide
 watched, then the accessibility pass that the SPEC already promised.

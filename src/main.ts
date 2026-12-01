@@ -31,7 +31,14 @@ import {
   writeCache,
   writeSaved,
 } from './api';
-import { isFinished, normalizeRate, readProgress, resumeAt, speedCommand } from './progress';
+import {
+  isFinished,
+  normalizeRate,
+  readProgress,
+  resumeAt,
+  skipTo,
+  speedCommand,
+} from './progress';
 import { freeAllowed, freeSeconds, toggleFree } from './timer';
 import type { ChannelState, ThemeChoice } from './api';
 import * as views from './views';
@@ -354,9 +361,12 @@ async function renderWatch(gen: number, id: string) {
     if (video) attachPlayer(video.id);
   };
 
+  // A known video already has its player in this first paint. Painting again would tear
+  // the iframe down and mount a second one, which is what made opening a video feel slow.
+  const known = Boolean(video);
   paint(false);
 
-  if (!video) {
+  if (!known) {
     // Deep link or reload: ask for this one video (1 unit) instead of every topic.
     try {
       const result = await fetchVideo(id, free);
@@ -369,12 +379,12 @@ async function renderWatch(gen: number, id: string) {
       video = undefined;
     }
     if (gen !== generation) return;
+    paint(true);
   } else if (!stored) {
     // Keep it for the next reload. The watch screen never shows the source note.
-    writeSaved('v:' + id, { items: [video], fetchedAt: Date.now(), source: 'api' });
+    writeSaved('v:' + id, { items: [video!], fetchedAt: Date.now(), source: 'api' });
   }
 
-  paint(true);
   if (video) {
     markOpened(id);
     state.opened.add(id);
@@ -512,6 +522,8 @@ function setMaximized(on: boolean) {
 }
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+let activeChapter = -2;
+
 let player: {
   id: string;
   frame: HTMLIFrameElement;
@@ -526,6 +538,7 @@ let player: {
 function attachPlayer(id: string) {
   const frame = document.querySelector<HTMLIFrameElement>('.stage iframe');
   player = frame ? { id, frame, savedAt: 0, ready: false, pendingRate: readRate() } : null;
+  activeChapter = -2;
   if (!frame) return;
   const listen = () => {
     frame.contentWindow?.postMessage(
@@ -568,6 +581,16 @@ function watchVideo() {
   return findVideo(id) ?? readSaved('v:' + id)?.items[0];
 }
 
+/** One ten-second skip through the official widget channel, never through an overlay. */
+function skipTen(direction: -1 | 1) {
+  if (!player) return;
+  const video = watchVideo();
+  const at = skipTo(player.position ?? 0, direction, video?.durationSec);
+  seekPlayer(at);
+  player.position = at;
+  paintActiveChapter(at);
+}
+
 /** Repaint only the pin list; the iframe must stay where it is. */
 function repaintMoments(video: Video) {
   const host = document.getElementById('moments');
@@ -581,6 +604,9 @@ function paintActiveChapter(seconds: number) {
   buttons.forEach((button, index) => {
     if (Number(button.dataset.seconds) <= seconds + 0.5) active = index;
   });
+  // Progress arrives several times a second; only touch classes when the marker moves.
+  if (active === activeChapter) return;
+  activeChapter = active;
   buttons.forEach((button, index) => button.classList.toggle('is-active', index === active));
 }
 
@@ -757,6 +783,13 @@ main.addEventListener('click', (event) => {
     return;
   }
 
+  if (action === 'skip') {
+    const direction = Number(target.dataset.seconds);
+    if (direction === -10) skipTen(-1);
+    else if (direction === 10) skipTen(1);
+    return;
+  }
+
   if (action === 'theme') {
     setTheme(target.dataset.theme as ThemeChoice);
     main.innerHTML = views.settings();
@@ -883,6 +916,14 @@ main.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const tag = (event.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (!location.pathname.startsWith('/watch/')) return;
+    event.preventDefault();
+    skipTen(event.key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
   if (event.key !== 'Escape') return;
   if (installGuide && !installGuide.hidden) {
     setGuide(false);
