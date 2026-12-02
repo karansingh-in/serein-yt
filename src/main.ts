@@ -73,8 +73,13 @@ function sparkle() {
   const host = document.createElement('div');
   host.className = 'sparkles';
   host.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = 'sparkles__label';
+  label.textContent = 'enjoyment time';
+  host.append(label);
   for (let index = 0; index < 12; index += 1) {
     const bit = document.createElement('i');
+    if (index % 3 === 0) bit.className = 'is-heart';
     const angle = (index / 12) * Math.PI * 2;
     const distance = 90 + (index % 3) * 24;
     bit.style.setProperty('--x', `${Math.round(Math.cos(angle) * distance)}px`);
@@ -278,7 +283,11 @@ function localSearch(query: string) {
 
 async function loadTopic(topicId: string, refresh = false) {
   try {
-    const result = await fetchTopic(topicId, refresh);
+    const result = await fetchTopic(
+      topicId,
+      refresh,
+      topicId === 'leisure-all' && freeAllowed(),
+    );
     state.store.set(topicId, result);
     remember(result.items);
     writeCache(topicId, result);

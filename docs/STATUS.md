@@ -545,6 +545,27 @@ Owner reported a clunky viewing experience and asked for double-tap back/forward
 Checks: typecheck clean, tests 58/58, `lint:design` passes, `smoke` passes, `shots` 86
 files. Screenshot: `docs/screens/watch-phone-dark.png`.
 
+## Cozy leisure feed (2026-12-02)
+
+While the 40-minute window runs, Home shows "enjoyment time", five entertainment tabs,
+at most 18 videos from one search, and hides the NEET countdown, the `+`, Community and
+Resources. Saved and History remain. The feed ends with "Back to studies after this."
+Starting locally shows a one-second rose celebration with heart sparkles; reduced motion
+and second tabs skip the burst. Pausing, expiry or a reload returns the study feed.
+
+- `config/app.json`: `leisure.query` and five `leisure.tabs` with whole-word match phrases.
+- `api/videos.ts`: `topic=leisure-all` only with `free=1`, one search, 18-item cap.
+- `src/leisure.ts` (new): pure local filter plus the two exact copy constants (5 tests).
+- `src/views.ts` / `src/main.ts`: a `cozy` flag drives tabs, copy, feed source and expiry
+  repaint; the boot cache loop also seeds `leisure-all`.
+- `src/styles.css`: hides the two bar controls in cozy mood; heart clip-path and label
+  animation for the celebration. SPEC §4/§5.6 and DECISIONS record the exceptions.
+
+Checks: typecheck clean, tests 66/66, `lint:design` passes, `smoke` passes (tabs, copy,
+hidden controls, one search, local tab filtering, expiry, celebration, reduced motion),
+`shots` 88 files. Screenshots: `docs/screens/cozy-phone-dark.png`,
+`docs/screens/cozy-celebration-phone-dark.png`.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -594,8 +615,14 @@ files. Screenshot: `docs/screens/watch-phone-dark.png`.
   opening is measured in Chromium, but the real embed answering `seekTo` at the right
   frame needs the iPad. A literal double-tap on the video was not built: it would need an
   overlay over YouTube's own controls and ads, which the hard rules forbid.
+- The leisure feed is proven with fixtures and planted rows; what one real broad search
+  returns for those five names, and how sparse the narrower tabs are, is unknown until
+  the owner runs it on the iPad. The celebration was only seen in Chromium.
 
 ## Session log
+- 2026-12-02 — Built the window-only cosy feed: five entertainment tabs from one 18-video
+  search, "enjoyment time", hidden countdown/plus/Community/Resources, a new ending and a
+  one-second rose celebration with heart sparkles; 5 new unit tests and two screenshots.
 - 2026-12-01 — Fixed the double iframe mount that made opening a lecture feel clunky,
   throttled chapter repaints, and added official `-10 s` / `+10 s` controls plus arrow
   keys; 3 new unit tests and a one-mount smoke assertion.

@@ -55,7 +55,11 @@ await withBrowser(async (browser) => {
           await page.reload({ waitUntil: 'networkidle' });
         }
         if (screenName === 'install-guide') await page.locator('#install').click();
-        if (screenName === 'cozy') await page.locator('#free').click();
+        // Let the celebration finish so the saved cozy shot shows the settled feed.
+        if (screenName === 'cozy') {
+          await page.locator('#free').click();
+          await page.waitForTimeout(1500);
+        }
         // walk the page so lazy thumbnails load before the full-page capture
         await page.evaluate(async () => {
           const step = window.innerHeight;
@@ -116,4 +120,19 @@ await withBrowser(async (browser) => {
   await errorPage.screenshot({ path: studyFile, fullPage: true });
   console.log(studyFile);
   await errorContext.close();
+
+  // the first second of the window, when the rose celebration is still on screen
+  const celebrationContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'dark',
+    deviceScaleFactor: 2,
+  });
+  const celebrationPage = await celebrationContext.newPage();
+  await celebrationPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await celebrationPage.locator('#free').click();
+  await celebrationPage.waitForTimeout(250);
+  const celebrationFile = `${OUT}/cozy-celebration-phone-dark.png`;
+  await celebrationPage.screenshot({ path: celebrationFile });
+  console.log(celebrationFile);
+  await celebrationContext.close();
 });

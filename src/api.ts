@@ -123,8 +123,12 @@ async function request(params: Record<string, string>): Promise<TopicState> {
   return (await response.json()) as TopicState;
 }
 
-export const fetchTopic = (topicId: string, refresh = false) =>
-  request(refresh ? { topic: topicId, refresh: '1' } : { topic: topicId });
+export const fetchTopic = (topicId: string, refresh = false, free = false) => {
+  const params: Record<string, string> = { topic: topicId };
+  if (refresh) params.refresh = '1';
+  if (free) params.free = '1';
+  return request(params);
+};
 
 export const fetchSearch = (
   text: string,

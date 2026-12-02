@@ -74,3 +74,10 @@ Record every dependency, deviation from SPEC.md, and adjusted design token, with
 - **The clunky open was a double iframe mount.** `renderWatch` painted the player once from the cached video and then repainted the whole screen immediately, throwing the first iframe away. A known video is now painted once; only cold deep links paint twice (loading, then the fetched video). Proven by counting iframe insertions on a card click: 2 before, 1 after.
 - **Chapter highlighting only touches the DOM when the active chapter changes.** The player reports progress several times a second; toggling classes on every report was needless style work.
 - **A literal double-tap inside the embed was not added.** It needs an overlay over the player, which conflicts with the repo's hard rule. Left as an owner decision; see `docs/PROPOSALS.md`.
+
+## Cozy leisure feed (2026-12-02)
+
+- **Everything is scoped to the running window.** Study tabs, the exam countdown, the `+`, the study daily line and Community / Resources return as soon as the window pauses, expires or ends. Reason: the owner said "in this timed section". Saved and History stay because they were not named.
+- **One search answers all five tabs.** Reason: the owner chose the cheapest option. A tab click filters the same 18 cached rows locally with whole-word matching; some tabs may be thin. `leisure-all` is only accepted with `free=1`, so the study gate is never bypassed outside the window.
+- **The countdown and `+` are hidden with CSS, not removed.** Reason: their behaviour and DOM stay intact for study mode, and `lint:design` is unchanged.
+- **The celebration is local-only and one second long.** Reason: a second tab changing storage should not burst sparkles again. Reduced motion skips it entirely. Heart pieces and the label are CSS/clip-path, not emoji or images.

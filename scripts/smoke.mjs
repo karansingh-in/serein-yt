@@ -921,6 +921,15 @@ await withBrowser(async (browser) => {
     (await page.locator('.sparkles i').count()) >= 8,
     'starting the window did not sparkle',
   );
+  check(
+    (await page.locator('.sparkles__label').count()) === 1 &&
+      (await page.locator('.sparkles__label').innerText()) === 'enjoyment time',
+    'the celebration did not show "enjoyment time"',
+  );
+  check(
+    (await page.locator('.sparkles i.is-heart').count()) >= 1,
+    'the celebration had no heart pieces',
+  );
   const cozyTab = await context.newPage();
   await cozyTab.goto(BASE + '/', { waitUntil: 'networkidle' });
   check(
@@ -948,7 +957,37 @@ await withBrowser(async (browser) => {
     (await reducePage.locator('.sparkles').count()) === 0,
     'reduced motion still showed sparkles',
   );
+  check(
+    (await reducePage.locator('.sparkles__label').count()) === 0,
+    'reduced motion still showed the celebration label',
+  );
   await reduceContext.close();
+
+  // a cold cozy feed must ask for leisure-all with the window flag
+  const coldCozyContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const coldCozyPage = await coldCozyContext.newPage();
+  await coldCozyPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const coldCozyUrls = [];
+  coldCozyPage.on('request', (request) => coldCozyUrls.push(request.url()));
+  await coldCozyPage.locator('#free').click();
+  await coldCozyPage.waitForFunction(
+    () => document.querySelectorAll('.tabs .tab').length >= 5,
+    null,
+    { timeout: 5000 },
+  );
+  await coldCozyPage.waitForTimeout(500);
+  check(
+    coldCozyUrls.some(
+      (url) =>
+        url.includes('/api/videos') && url.includes('topic=leisure-all') && url.includes('free=1'),
+    ),
+    'a cold cozy feed did not send free=1 for leisure-all',
+  );
+  check(
+    (await coldCozyPage.locator('.card').count()) > 0,
+    'a cold cozy feed showed no videos',
+  );
+  await coldCozyContext.close();
 
   // the window replaces study tabs with five leisure tabs from one 18-video answer
   const cozyFeedContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
@@ -994,7 +1033,7 @@ await withBrowser(async (browser) => {
   );
   check(!cozyTabs.includes('Physics'), 'study tabs were still visible in the window');
   check(
-    (await cozyFeedPage.getByText('enjoyment time').count()) === 1,
+    (await cozyFeedPage.locator('.feed-line').innerText()) === 'enjoyment time',
     'the daily line did not change to "enjoyment time"',
   );
   check(
