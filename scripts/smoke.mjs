@@ -950,6 +950,99 @@ await withBrowser(async (browser) => {
   );
   await reduceContext.close();
 
+  // the window replaces study tabs with five leisure tabs from one 18-video answer
+  const cozyFeedContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const cozyFeedPage = await cozyFeedContext.newPage();
+  await cozyFeedPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await cozyFeedPage.evaluate(() => {
+    const titles = [
+      'Bigg Boss latest episode',
+      'Bhabhi ji ghar par hai full episode',
+      'Taarak Mehta Ka Ooltah Chashmah',
+      'Indian politics today',
+    ];
+    const items = Array.from({ length: 18 }, (_, index) => ({
+      id: `leisure-${index}`,
+      title: `${titles[index % titles.length]} ${index + 1}`,
+      channel: 'Sample TV',
+      channelId: 'sample-tv',
+      description: 'Sample leisure video.',
+      thumbnail: '',
+      durationSec: 3600,
+      publishedAt: new Date().toISOString(),
+    }));
+    localStorage.setItem(
+      'serein:v1:leisure-all',
+      JSON.stringify({ items, fetchedAt: Date.now(), source: 'api' }),
+    );
+  });
+  await cozyFeedPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const cozyUrls = [];
+  cozyFeedPage.on('request', (request) => cozyUrls.push(request.url()));
+  await cozyFeedPage.locator('#free').click();
+  await cozyFeedPage.waitForFunction(
+    () => [...document.querySelectorAll('.tabs .tab')].some((tab) => tab.textContent === 'Big Boss'),
+    null,
+    { timeout: 5000 },
+  );
+  const cozyTabs = await cozyFeedPage.locator('.tabs .tab').allInnerTexts();
+  check(
+    ['All', 'Big Boss', 'Bhabhi ji ghar par hai', 'TMKOC', 'Indian Politics'].every((label) =>
+      cozyTabs.includes(label),
+    ),
+    `cosy tabs missing: ${cozyTabs.join(', ')}`,
+  );
+  check(!cozyTabs.includes('Physics'), 'study tabs were still visible in the window');
+  check(
+    (await cozyFeedPage.getByText('enjoyment time').count()) === 1,
+    'the daily line did not change to "enjoyment time"',
+  );
+  check(
+    (await cozyFeedPage.locator('#countdown').isVisible()) === false,
+    'the NEET counter was still visible in the window',
+  );
+  check(
+    (await cozyFeedPage.locator('#install').isVisible()) === false,
+    'the Home Screen plus was still visible in the window',
+  );
+  const cozyRows = await cozyFeedPage.locator('.card').count();
+  check(cozyRows > 0 && cozyRows <= 18, `the cosy feed showed ${cozyRows} rows`);
+  check(
+    (await cozyFeedPage.getByText('Back to studies after this.').count()) === 1,
+    'the cosy ending was missing',
+  );
+  check(
+    !cozyUrls.some((url) => url.includes('/api/videos') && url.includes('q=')),
+    'a planted leisure answer still spent a search',
+  );
+  await cozyFeedPage.getByRole('link', { name: 'Big Boss' }).click();
+  await cozyFeedPage.waitForLoadState('networkidle');
+  const filteredRows = await cozyFeedPage.locator('.card').count();
+  check(
+    filteredRows > 0 && filteredRows < cozyRows,
+    `the Big Boss tab did not filter locally (${filteredRows} of ${cozyRows})`,
+  );
+  check(
+    !cozyUrls.some((url) => url.includes('/api/videos') && url.includes('q=')),
+    'switching leisure tabs spent a search',
+  );
+  await cozyFeedPage.goto(BASE + '/?topic=physics', { waitUntil: 'networkidle' });
+  check(
+    (await cozyFeedPage.getByRole('link', { name: 'Physics', exact: true }).count()) === 0,
+    'a study deep link showed study tabs inside the window',
+  );
+  await cozyFeedPage.locator('#free').click();
+  await cozyFeedPage.waitForFunction(
+    () => [...document.querySelectorAll('.tabs .tab')].some((tab) => tab.textContent === 'Physics'),
+    null,
+    { timeout: 5000 },
+  );
+  check(
+    (await cozyFeedPage.getByText('13 ghante pdh kr dikhaungi, aaj tum dekh lena').count()) === 1,
+    'pausing did not restore the study daily line',
+  );
+  await cozyFeedContext.close();
+
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   const controlled = await page.evaluate(async () => {

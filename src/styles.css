@@ -69,6 +69,12 @@ html[data-theme='dark'][data-mood='cozy'] {
   --accent-ink: var(--cozy-accent-ink);
 }
 
+/* Study-only bar controls have no place in the break. */
+html[data-mood='cozy'] #countdown,
+html[data-mood='cozy'] #install {
+  display: none;
+}
+
 .sparkles {
   position: fixed;
   inset: 0;

@@ -87,6 +87,7 @@ function sparkle() {
 }
 
 let freeWasRunning = freeAllowed();
+let moodWasRunning = freeWasRunning;
 
 function paintFree() {
   if (!freeButton || !freeTime) return;
@@ -102,6 +103,12 @@ function paintFree() {
   const label = `${running ? 'Pause' : 'Start'} 40 minutes of unrestricted viewing`;
   freeButton.setAttribute('aria-label', label);
   freeButton.title = running ? 'Pause — the blocklist comes back' : label;
+  if (running !== moodWasRunning) {
+    moodWasRunning = running;
+    // A window can end on its own; the feed must follow without a reload. Watch is left
+    // alone so a timer tick cannot tear the player down.
+    if (!location.pathname.startsWith('/watch/')) render();
+  }
 }
 
 freeButton?.addEventListener('click', () => {
@@ -110,8 +117,7 @@ freeButton?.addEventListener('click', () => {
   paintFree();
   freeWasRunning = freeAllowed();
   if (starting && freeWasRunning) sparkle();
-  // Drop blocked rows left over from the window without spending another search.
-  if (!location.pathname.startsWith('/watch/')) render();
+  // paintFree repaints on the running/paused transition.
 });
 
 window.setInterval(paintFree, 1000);
@@ -119,7 +125,6 @@ window.addEventListener('storage', (event) => {
   if (event.key !== 'serein:free') return;
   paintFree();
   freeWasRunning = freeAllowed();
-  if (!location.pathname.startsWith('/watch/')) render();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) paintFree();
@@ -238,10 +243,10 @@ function remember(items: Video[]) {
   for (const video of items) known.set(video.id, video);
 }
 
-for (const topic of app.topics) {
-  const cached = readCache(topic.id);
+for (const id of [...app.topics.map((topic) => topic.id), 'leisure-all']) {
+  const cached = readCache(id);
   if (cached) {
-    state.store.set(topic.id, cached);
+    state.store.set(id, cached);
     remember(cached.items);
   }
 }
@@ -309,7 +314,10 @@ function revealActiveTab() {
 }
 
 async function renderHome(gen: number, activeId: string | null) {
-  const ids = activeId ? [activeId] : app.topics.map((topic) => topic.id);
+  const cozy = freeAllowed();
+  const leisureIds = (app.leisure?.tabs ?? []).map((tab) => tab.id);
+  const tabId = cozy && activeId && !leisureIds.includes(activeId) ? null : activeId;
+  const ids = cozy ? ['leisure-all'] : tabId ? [tabId] : app.topics.map((topic) => topic.id);
 
   const paint = () => {
     if (gen !== generation) return;
@@ -319,7 +327,7 @@ async function renderHome(gen: number, activeId: string | null) {
         [...state.store].map(([id, entry]) => [id, { ...entry, items: visible(entry.items) }]),
       ),
     };
-    main.innerHTML = views.home(safe, activeId, readHistory());
+    main.innerHTML = views.home(safe, tabId, readHistory(), cozy);
     if (main.querySelector('.grid')) consumeFresh();
     revealActiveTab();
   };

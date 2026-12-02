@@ -2,6 +2,7 @@ import { interleave } from '../api/filters';
 import type { Video } from '../api/filters';
 import { app, canRefresh, readTheme } from './api';
 import { parseChapters } from './chapters';
+import { COZY_ENDING, COZY_LINE, leisureItems } from './leisure';
 import { RATES } from './progress';
 import type { CommunityLink, HistoryEntry, Moment, TopicState } from './api';
 
@@ -80,19 +81,26 @@ function tabs(
   activeId: string | null,
   href: (id: string | null) => string,
   section?: 'community' | 'resources' | 'history' | 'saved',
+  cozy = false,
 ) {
-  const items = [{ id: null, label: 'All' }, ...app.topics.map((t) => ({ id: t.id, label: t.label }))];
+  const leisure = app.leisure?.tabs ?? [];
+  const items = cozy
+    ? [{ id: null, label: 'All' }, ...leisure.filter((tab) => tab.id !== 'all')]
+    : [{ id: null, label: 'All' }, ...app.topics.map((t) => ({ id: t.id, label: t.label }))];
   const link = (path: string, label: string, id: string) =>
     `<a class="tab" href="${path}" data-link${
       section === id ? ' aria-current="page"' : ''
     }>${label}</a>`;
+  const secondary = cozy
+    ? `${link('/saved', 'Saved', 'saved')}${link('/history', 'History', 'history')}`
+    : `${link('/community', 'Community', 'community')}${link('/resources', 'Resources', 'resources')}${link('/saved', 'Saved', 'saved')}${link('/history', 'History', 'history')}`;
   return `<nav class="tabs" aria-label="Sections">${items
     .map(
       (item) => `<a class="tab" href="${href(item.id)}" data-link${
         !section && activeId === item.id ? ' aria-current="page"' : ''
       }>${esc(item.label)}</a>`,
     )
-    .join('')}<span class="tab-sep" aria-hidden="true">|</span>${link('/community', 'Community', 'community')}${link('/resources', 'Resources', 'resources')}${link('/saved', 'Saved', 'saved')}${link('/history', 'History', 'history')}</nav>`;
+    .join('')}<span class="tab-sep" aria-hidden="true">|</span>${secondary}</nav>`;
 }
 
 function linkList(links: CommunityLink[], prefix = '') {
@@ -121,7 +129,8 @@ function rowList(items: Video[], opened: Set<string>) {
     .join('');
 }
 
-const dailyLine = () => '13 ghante pdh kr dikhaungi, aaj tum dekh lena';
+const dailyLine = (cozy = false) =>
+  cozy ? COZY_LINE : '13 ghante pdh kr dikhaungi, aaj tum dekh lena';
 
 const QUOTA_MESSAGE =
   'raat 12 bje ke baad se aur search kr skti ho, sorry agar tum yeh message dekh rhi pr free plan me limited searches rehte h, raat tk wait karlo, please. agar nhi ho payega toh mujhe msg kro mai youtube allow kr dunga, cutu';
@@ -144,17 +153,29 @@ function feedHead(title: string, sub: string, nav: string, action = '', line = '
     </header>`;
 }
 
-export function home(state: State, activeId: string | null, history: HistoryEntry[]) {
-  const topics = activeId ? app.topics.filter((t) => t.id === activeId) : app.topics;
+export function home(
+  state: State,
+  activeId: string | null,
+  history: HistoryEntry[],
+  cozy = false,
+) {
+  const leisure = app.leisure?.tabs ?? [];
+  const topics = cozy
+    ? [{ id: 'leisure-all', label: 'All' }]
+    : activeId
+      ? app.topics.filter((t) => t.id === activeId)
+      : app.topics;
   const known = topics.filter((topic) => state.store.has(topic.id));
   const loading = known.length < topics.length;
 
-  const items = activeId
-    ? (state.store.get(activeId)?.items ?? [])
-    : interleave(
-        topics.map((topic) => state.store.get(topic.id)?.items ?? []),
-        app.limits.homeTotal,
-      );
+  const items = cozy
+    ? leisureItems(state.store.get('leisure-all')?.items ?? [], activeId ?? 'all', leisure)
+    : activeId
+      ? (state.store.get(activeId)?.items ?? [])
+      : interleave(
+          topics.map((topic) => state.store.get(topic.id)?.items ?? []),
+          app.limits.homeTotal,
+        );
 
   const failed = topics.filter((topic) => state.store.get(topic.id)?.error);
   const fixtures = topics.some((topic) => state.store.get(topic.id)?.source === 'fixtures');
@@ -178,7 +199,7 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
     body = `<div class="grid"${state.fresh ? ' data-fresh' : ''}>${items
       .map((video) => card(video, state.opened))
       .join('')}</div>
-      <p class="end">You're all caught up.</p>`;
+      <p class="end">${cozy ? COZY_ENDING : "You're all caught up."}</p>`;
   } else if (loading) {
     body = `<div class="grid" aria-busy="true">${skeletons(6)}</div>`;
   } else if (failed.length) {
@@ -200,7 +221,9 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
   }
 
   const label = activeId
-    ? (app.topics.find((topic) => topic.id === activeId)?.label ?? 'Latest')
+    ? (cozy
+        ? leisure.find((tab) => tab.id === activeId)?.label
+        : app.topics.find((topic) => topic.id === activeId)?.label) ?? 'Latest'
     : 'Latest';
 
   const recent = activeId ? [] : history.slice(0, 3);
@@ -211,17 +234,18 @@ export function home(state: State, activeId: string | null, history: HistoryEntr
       </section>`
     : '';
 
-  const refreshAction = activeId
-    ? `<button class="btn btn--small" type="button" data-action="refresh" data-topic="${activeId}">Refresh</button>`
+  const refreshTopic = cozy ? 'leisure-all' : activeId;
+  const refreshAction = refreshTopic
+    ? `<button class="btn btn--small" type="button" data-action="refresh" data-topic="${refreshTopic}">Refresh</button>`
     : '<button class="btn btn--small" type="button" data-action="refresh-all">Refresh all</button>';
 
   return `<div class="view page">
       ${feedHead(
         label,
         items.length ? `${items.length} videos, newest first` : 'Newest videos from your channels',
-        tabs(activeId, (id) => (id ? `/?topic=${id}` : '/')),
+        tabs(activeId, (id) => (id ? `/?topic=${id}` : '/'), undefined, cozy),
         refreshAction,
-        dailyLine(),
+        dailyLine(cozy),
       )}
       <p class="note" id="feed-note" role="status" hidden></p>
       <div id="refresh-confirm" hidden>

@@ -17,6 +17,10 @@ export const app = appConfig as unknown as {
   channels?: string[];
   blocked?: string[];
   study?: string[];
+  leisure?: {
+    query: string;
+    tabs: { id: string; label: string; match: string[] }[];
+  };
   topics: Topic[];
   community: CommunityLink[];
   resources: CommunityLink[];
