@@ -1082,6 +1082,29 @@ await withBrowser(async (browser) => {
   );
   await cozyFeedContext.close();
 
+  // pausing on a leisure tab must return to the study feed, not a dead topic URL
+  const strandContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const strandPage = await strandContext.newPage();
+  await strandPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await strandPage.locator('#free').click();
+  await strandPage.getByRole('link', { name: 'Big Boss' }).click();
+  await strandPage.waitForURL(/topic=big-boss/);
+  await strandPage.locator('#free').click();
+  await strandPage.waitForFunction(
+    () => [...document.querySelectorAll('.tabs .tab')].some((tab) => tab.textContent === 'Physics'),
+    null,
+    { timeout: 5000 },
+  );
+  check(
+    new URL(strandPage.url()).pathname === '/' && !strandPage.url().includes('topic='),
+    'a paused leisure tab left a dead topic URL behind',
+  );
+  check(
+    (await strandPage.locator('.card').count()) > 0,
+    'pausing on a leisure tab showed an empty study feed',
+  );
+  await strandContext.close();
+
   // offline: the service worker must serve the shell and the saved feed, not an error page
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   const controlled = await page.evaluate(async () => {

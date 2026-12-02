@@ -325,7 +325,12 @@ function revealActiveTab() {
 async function renderHome(gen: number, activeId: string | null) {
   const cozy = freeAllowed();
   const leisureIds = (app.leisure?.tabs ?? []).map((tab) => tab.id);
-  const tabId = cozy && activeId && !leisureIds.includes(activeId) ? null : activeId;
+  let tabId = cozy && activeId && !leisureIds.includes(activeId) ? null : activeId;
+  if (!cozy && tabId && !app.topics.some((topic) => topic.id === tabId)) {
+    // A leisure tab URL becomes meaningless when the window ends: fall back to All.
+    tabId = null;
+    window.history.replaceState(null, '', '/');
+  }
   const ids = cozy ? ['leisure-all'] : tabId ? [tabId] : app.topics.map((topic) => topic.id);
 
   const paint = () => {

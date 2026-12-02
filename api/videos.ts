@@ -75,7 +75,7 @@ async function call(endpoint: string, params: Record<string, string | number | u
 }
 
 /** One search.list (100 units) plus one videos.list (1 unit) for the topic. */
-async function fetchTopic(topic: Topic, limits: Limits): Promise<Video[]> {
+async function fetchTopic(topic: Topic, limits: Limits, free = false): Promise<Video[]> {
   const search = await call('search', {
     part: 'snippet',
     type: 'video',
@@ -95,8 +95,8 @@ async function fetchTopic(topic: Topic, limits: Limits): Promise<Video[]> {
   const candidates: { id: string; snippet: any }[] = (search.items ?? [])
     .map((item: any) => ({ id: item.id?.videoId, snippet: item.snippet }))
     .filter((item: any) => Boolean(item.id))
-    // Only the owner's study channels; this is the hard content boundary.
-    .filter((item: any) => channelAllowed(item.snippet?.channelTitle ?? '', config.channels));
+    // The daily window is the only time the study-channel boundary is lifted.
+    .filter((item: any) => free || channelAllowed(item.snippet?.channelTitle ?? '', config.channels));
 
   if (candidates.length === 0) return [];
 
@@ -135,7 +135,7 @@ async function fetchTopic(topic: Topic, limits: Limits): Promise<Video[]> {
     };
 
     if (!matchesRules(video, topic.include, topic.exclude)) continue;
-    if (!studyAllowed(video, [], [], config.blocked ?? [])) continue;
+    if (!free && !studyAllowed(video, [], [], config.blocked ?? [])) continue;
     kept.push(video);
   }
 
@@ -441,7 +441,7 @@ export default async function handler(req: Req, res: ServerResponse) {
   }
 
   try {
-    const items = await fetchTopic(topic, config.limits);
+    const items = await fetchTopic(topic, config.limits, free);
     return send(res, 200, { items, fetchedAt: Date.now(), source: 'api' }, cache);
   } catch (error) {
     return fail(res, error);

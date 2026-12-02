@@ -387,6 +387,44 @@ describe('videos handler', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('keeps entertainment rows from any channel when the window is on', async () => {
+    process.env.YT_KEY = 'test';
+    const leisureSearch = {
+      items: [
+        { id: { videoId: 'fun1' }, snippet: snippet('Bigg Boss latest episode', 'Colors TV') },
+        { id: { videoId: 'fun2' }, snippet: snippet('Taarak Mehta full episode', 'Sony SAB') },
+      ],
+    };
+    const leisureDetails = {
+      items: ['fun1', 'fun2'].map((id) => ({
+        id,
+        contentDetails: { duration: 'PT40M' },
+        status: { embeddable: true, uploadStatus: 'processed' },
+        snippet: {
+          title: id === 'fun1' ? 'Bigg Boss latest episode' : 'Taarak Mehta full episode',
+          channelTitle: id === 'fun1' ? 'Colors TV' : 'Sony SAB',
+          description: 'Pure entertainment, no study terms.',
+        },
+      })),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? leisureSearch : leisureDetails),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ topic: 'leisure-all', free: '1' }) as never, res as never);
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).items.map((item: { id: string }) => item.id)).toEqual([
+      'fun1',
+      'fun2',
+    ]);
+  });
+
   it('serves sample rows for the leisure feed when no key is set', async () => {
     delete process.env.YT_KEY;
     const res = fakeResponse();

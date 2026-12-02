@@ -560,9 +560,13 @@ and second tabs skip the burst. Pausing, expiry or a reload returns the study fe
   repaint; the boot cache loop also seeds `leisure-all`.
 - `src/styles.css`: hides the two bar controls in cozy mood; heart clip-path and label
   animation for the celebration. SPEC §4/§5.6 and DECISIONS record the exceptions.
+- A fresh review found two real defects, both fixed with tests: `fetchTopic` still applied
+  the study-channel and blocked-title gates, so a live cozy feed would have been empty;
+  and pausing on a leisure tab URL left a dead study page. Pausing now falls back to All.
 
-Checks: typecheck clean, tests 66/66, `lint:design` passes, `smoke` passes (tabs, copy,
-hidden controls, one search, local tab filtering, expiry, celebration, reduced motion),
+Checks: typecheck clean, tests 67/67, `lint:design` passes, `smoke` passes (tabs, copy,
+hidden controls, one search, local tab filtering, expiry, pause on a leisure tab,
+celebration, reduced motion),
 `shots` 87 files. Screenshots: `docs/screens/cozy-phone-dark.png`,
 `docs/screens/cozy-celebration-phone-dark.png`.
 
@@ -617,7 +621,9 @@ hidden controls, one search, local tab filtering, expiry, celebration, reduced m
   overlay over YouTube's own controls and ads, which the hard rules forbid.
 - The leisure feed is proven with fixtures and planted rows; what one real broad search
   returns for those five names, and how sparse the narrower tabs are, is unknown until
-  the owner runs it on the iPad. The celebration was only seen in Chromium.
+  the owner runs it on the iPad. The celebration was only seen in Chromium. The deployed
+  bundle was confirmed over HTTP, but no live leisure search was issued: that would spend
+  quota and the result still needs the iPad to judge.
 
 ## Session log
 - 2026-12-02 — Built the window-only cosy feed: five entertainment tabs from one 18-video
