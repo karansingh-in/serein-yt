@@ -563,7 +563,7 @@ and second tabs skip the burst. Pausing, expiry or a reload returns the study fe
 
 Checks: typecheck clean, tests 66/66, `lint:design` passes, `smoke` passes (tabs, copy,
 hidden controls, one search, local tab filtering, expiry, celebration, reduced motion),
-`shots` 88 files. Screenshots: `docs/screens/cozy-phone-dark.png`,
+`shots` 87 files. Screenshots: `docs/screens/cozy-phone-dark.png`,
 `docs/screens/cozy-celebration-phone-dark.png`.
 
 ## Next
