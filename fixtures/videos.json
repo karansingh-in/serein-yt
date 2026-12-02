@@ -3,7 +3,7 @@
   "items": [
     {
       "id": "fixture-01",
-      "topicIds": ["physics"],
+      "topicIds": ["physics", "leisure-all"],
       "title": "Newton's laws, drawn on a free-body diagram",
       "channel": "Example Academy",
       "durationSec": 2640,
@@ -13,7 +13,7 @@
     },
     {
       "id": "fixture-02",
-      "topicIds": ["physics"],
+      "topicIds": ["physics", "leisure-all"],
       "title": "Electrostatics: field lines without the hand-waving",
       "channel": "Lecture Notes",
       "durationSec": 3120,
@@ -23,7 +23,7 @@
     },
     {
       "id": "fixture-03",
-      "topicIds": ["physics"],
+      "topicIds": ["physics", "leisure-all"],
       "title": "Ray optics: one lens, four cases",
       "channel": "Open Lecture Archive",
       "durationSec": 1980,
@@ -33,7 +33,7 @@
     },
     {
       "id": "fixture-04",
-      "topicIds": ["organic-chemistry"],
+      "topicIds": ["organic-chemistry", "leisure-all"],
       "title": "SN1 versus SN2: the two substitution pathways side by side",
       "channel": "Example Academy",
       "durationSec": 2280,
@@ -43,7 +43,7 @@
     },
     {
       "id": "fixture-05",
-      "topicIds": ["organic-chemistry"],
+      "topicIds": ["organic-chemistry", "leisure-all"],
       "title": "Carbonyl chemistry: nucleophilic addition and its reversals",
       "channel": "Lecture Notes",
       "durationSec": 2760,
@@ -53,7 +53,7 @@
     },
     {
       "id": "fixture-06",
-      "topicIds": ["organic-chemistry"],
+      "topicIds": ["organic-chemistry", "leisure-all"],
       "title": "Aromaticity and Hückel's rule, without the hand-waving",
       "channel": "Open Lecture Archive",
       "durationSec": 2040,
@@ -63,7 +63,7 @@
     },
     {
       "id": "fixture-07",
-      "topicIds": ["physical-chemistry"],
+      "topicIds": ["physical-chemistry", "leisure-all"],
       "title": "Chemical kinetics: order, rate constants and half-life",
       "channel": "Example Academy",
       "durationSec": 2940,
@@ -73,7 +73,7 @@
     },
     {
       "id": "fixture-08",
-      "topicIds": ["physical-chemistry"],
+      "topicIds": ["physical-chemistry", "leisure-all"],
       "title": "Equilibrium: what a large K actually tells you",
       "channel": "Lecture Notes",
       "durationSec": 2460,
@@ -83,7 +83,7 @@
     },
     {
       "id": "fixture-09",
-      "topicIds": ["physical-chemistry"],
+      "topicIds": ["physical-chemistry", "leisure-all"],
       "title": "Electrochemistry: cells, potentials and the Nernst equation",
       "channel": "Open Lecture Archive",
       "durationSec": 3300,
@@ -93,7 +93,7 @@
     },
     {
       "id": "fixture-10",
-      "topicIds": ["inorganic-chemistry"],
+      "topicIds": ["inorganic-chemistry", "leisure-all"],
       "title": "Periodic trends: why the table is shaped the way it is",
       "channel": "Example Academy",
       "durationSec": 2160,
@@ -103,7 +103,7 @@
     },
     {
       "id": "fixture-11",
-      "topicIds": ["inorganic-chemistry"],
+      "topicIds": ["inorganic-chemistry", "leisure-all"],
       "title": "Coordination compounds: naming, geometry and isomerism",
       "channel": "Lecture Notes",
       "durationSec": 2880,
@@ -113,7 +113,7 @@
     },
     {
       "id": "fixture-12",
-      "topicIds": ["inorganic-chemistry"],
+      "topicIds": ["inorganic-chemistry", "leisure-all"],
       "title": "The p-block, group by group",
       "channel": "Open Lecture Archive",
       "durationSec": 3600,
@@ -123,7 +123,7 @@
     },
     {
       "id": "fixture-13",
-      "topicIds": ["zoology"],
+      "topicIds": ["zoology", "leisure-all"],
       "title": "Human physiology: one breath, step by step",
       "channel": "Example Academy",
       "durationSec": 2700,
@@ -133,7 +133,7 @@
     },
     {
       "id": "fixture-14",
-      "topicIds": ["zoology"],
+      "topicIds": ["zoology", "leisure-all"],
       "title": "Animal kingdom: the body plans that separate the phyla",
       "channel": "Lecture Notes",
       "durationSec": 3060,
@@ -143,7 +143,7 @@
     },
     {
       "id": "fixture-15",
-      "topicIds": ["zoology"],
+      "topicIds": ["zoology", "leisure-all"],
       "title": "Genetics: from a cross to a ratio",
       "channel": "Open Lecture Archive",
       "durationSec": 2520,
@@ -153,7 +153,7 @@
     },
     {
       "id": "fixture-16",
-      "topicIds": ["botany"],
+      "topicIds": ["botany", "leisure-all"],
       "title": "Photosynthesis: the light reactions, step by step",
       "channel": "Example Academy",
       "durationSec": 2820,
@@ -163,7 +163,7 @@
     },
     {
       "id": "fixture-17",
-      "topicIds": ["botany"],
+      "topicIds": ["botany", "leisure-all"],
       "title": "Plant morphology: reading a flower",
       "channel": "Lecture Notes",
       "durationSec": 2220,
@@ -173,7 +173,7 @@
     },
     {
       "id": "fixture-18",
-      "topicIds": ["botany"],
+      "topicIds": ["botany", "leisure-all"],
       "title": "Plant physiology: how water reaches the top of a tree",
       "channel": "Open Lecture Archive",
       "durationSec": 2640,

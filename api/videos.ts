@@ -28,6 +28,10 @@ const config = appConfig as unknown as {
   channels: string[];
   blocked?: string[];
   study?: string[];
+  leisure?: {
+    query: string;
+    tabs: { id: string; label: string; match: string[] }[];
+  };
   topics: Topic[];
   limits: Limits;
 };
@@ -410,7 +414,17 @@ export default async function handler(req: Req, res: ServerResponse) {
     }
   }
 
-  const topic = config.topics.find((item) => item.id === topicId);
+  let topic = config.topics.find((item) => item.id === topicId);
+  // One search feeds the whole cosy feed. It exists only while the window is running.
+  if (topicId === 'leisure-all' && free && config.leisure) {
+    topic = {
+      id: 'leisure-all',
+      label: 'All',
+      query: config.leisure.query,
+      order: 'relevance',
+      duration: 'any',
+    };
+  }
   if (!topic) return send(res, 400, { error: 'unknown_topic' }, 'no-store');
 
   const cache = refresh

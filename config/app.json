@@ -82,6 +82,16 @@
     "ecology",
     "physiology"
   ],
+  "leisure": {
+    "query": "big boss bhabhi ji ghar par hai tmkoc indian politics",
+    "tabs": [
+      { "id": "all", "label": "All", "match": [] },
+      { "id": "big-boss", "label": "Big Boss", "match": ["big boss", "bigg boss", "bigboss"] },
+      { "id": "bhabhi", "label": "Bhabhi ji ghar par hai", "match": ["bhabhi"] },
+      { "id": "tmkoc", "label": "TMKOC", "match": ["taarak mehta", "tmkoc"] },
+      { "id": "politics", "label": "Indian Politics", "match": ["politics", "political", "parliament", "modi"] }
+    ]
+  },
   "topics": [
     {
       "id": "physics",

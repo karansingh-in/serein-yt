@@ -358,6 +358,43 @@ describe('videos handler', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('serves one leisure search of at most 18 videos while the window is on', async () => {
+    process.env.YT_KEY = 'test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => ({
+        ok: true,
+        json: async () => (String(url).includes('/youtube/v3/search?') ? search : details),
+      })),
+    );
+
+    const res = fakeResponse();
+    await handler(request({ topic: 'leisure-all', free: '1' }) as never, res as never);
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.items.length).toBeLessThanOrEqual(18);
+    const first = (globalThis.fetch as unknown as { mock: { calls: [URL][] } }).mock.calls[0][0];
+    expect(new URL(String(first)).searchParams.get('q')).toBe(
+      'big boss bhabhi ji ghar par hai tmkoc indian politics',
+    );
+  });
+
+  it('refuses the leisure feed outside the window', async () => {
+    process.env.YT_KEY = 'test';
+    const res = fakeResponse();
+    await handler(request({ topic: 'leisure-all' }) as never, res as never);
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('serves sample rows for the leisure feed when no key is set', async () => {
+    delete process.env.YT_KEY;
+    const res = fakeResponse();
+    await handler(request({ topic: 'leisure-all', free: '1' }) as never, res as never);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).items.length).toBeGreaterThan(0);
+  });
+
   it('asks the CDN to cache a normal read and not a refresh', async () => {
     process.env.YT_KEY = 'test';
     vi.stubGlobal(
