@@ -226,7 +226,7 @@ export function home(
         : app.topics.find((topic) => topic.id === activeId)?.label) ?? 'Latest'
     : 'Latest';
 
-  const recent = activeId ? [] : history.slice(0, 3);
+  const recent = activeId || cozy ? [] : history.slice(0, 3);
   const resume = recent.length
     ? `<section class="continue">
         <h2 class="section-label">Continue watching</h2>

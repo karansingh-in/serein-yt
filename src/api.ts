@@ -127,6 +127,9 @@ export const fetchTopic = (topicId: string, refresh = false, free = false) => {
   const params: Record<string, string> = { topic: topicId };
   if (refresh) params.refresh = '1';
   if (free) params.free = '1';
+  // `gate` is not read by the handler; it only keeps the empty answer the old study
+  // gate returned for the window feed out of the CDN cache.
+  if (topicId === 'leisure-all') params.gate = '2';
   return request(params);
 };
 

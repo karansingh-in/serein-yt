@@ -570,6 +570,26 @@ celebration, reduced motion),
 `shots` 87 files. Screenshots: `docs/screens/cozy-phone-dark.png`,
 `docs/screens/cozy-celebration-phone-dark.png`.
 
+## Empty window feed fixed (2026-12-06)
+
+Owner reported an empty feed on starting the 40-minute window. Reproduced against the
+deployed app: the earlier build answered `topic=leisure-all&free=1` with an empty list
+because the study gate was still applied, and the client kept that answer for six hours
+under `serein:v1:leisure-all`. The boot loop seeded it, `isStale` said it was fresh, and
+no request was made — so the feed showed "Nothing new yet" until the cache expired.
+The CDN had cached the same URL under the old rule.
+
+- A cached `leisure-all` with zero rows is ignored on boot; an empty answer is never
+  written. The topic request carries an ignored `gate=2` so the old CDN entry is skipped
+  (same trick the search request already uses — `v` cannot be used, it is a video id).
+- The Bhabhi tab now matches "Bhabi" as well as "Bhabhi": the And TV full episodes that
+  make up most of the feed use the one-h spelling, so that tab looked empty.
+- "Continue watching" no longer renders anywhere in the window; it stays on study All.
+
+Checks: typecheck clean, tests 68/68, `lint:design` passes, smoke passes (poisoned empty
+cache is refetched with `gate=2`, no Continue watching inside the window, Bhabi Ji rows
+on the Bhabhi tab, no quota spent on tab clicks), `shots` 87 files.
+
 ## Next
 1. Owner opens a lecture on the iPad, watches a few minutes, leaves, and reopens it:
    it should continue at that point with "Resuming at …" above the title.
@@ -619,13 +639,19 @@ celebration, reduced motion),
   opening is measured in Chromium, but the real embed answering `seekTo` at the right
   frame needs the iPad. A literal double-tap on the video was not built: it would need an
   overlay over YouTube's own controls and ads, which the hard rules forbid.
-- The leisure feed is proven with fixtures and planted rows; what one real broad search
-  returns for those five names, and how sparse the narrower tabs are, is unknown until
-  the owner runs it on the iPad. The celebration was only seen in Chromium. The deployed
-  bundle was confirmed over HTTP, but no live leisure search was issued: that would spend
-  quota and the result still needs the iPad to judge.
+- The leisure feed is proven with fixtures and planted rows; the celebration was only
+  seen in Chromium. One live broad search was issued while diagnosing the empty feed:
+  it answered five rows, all Bhabi Ji episodes. A direct probe of the same query found
+  16 rows after the three-minute floor, mostly Bhabi Ji and TMKOC; Big Boss and politics
+  hits are Shorts and are dropped by that floor, so those tabs can still be thin. Whether
+  that is good enough on the iPad has not been judged.
 
 ## Session log
+- 2026-12-06 — Fixed the empty window feed: the client had cached the empty answer from
+  the old study gate and never refetched; an empty answer is no longer kept and the topic
+  request carries `gate=2` to skip the old CDN entry. Added the one-h "Bhabi" tab phrase,
+  hid Continue watching in the window, and pinned all three with tests. Reproduced the
+  bug against the deployed app before fixing it.
 - 2026-12-02 — Built the window-only cosy feed: five entertainment tabs from one 18-video
   search, "enjoyment time", hidden countdown/plus/Community/Resources, a new ending and a
   one-second rose celebration with heart sparkles; 5 new unit tests and two screenshots.

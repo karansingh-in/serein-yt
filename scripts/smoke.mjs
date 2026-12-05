@@ -963,10 +963,36 @@ await withBrowser(async (browser) => {
   );
   await reduceContext.close();
 
-  // a cold cozy feed must ask for leisure-all with the window flag
+  // a cold cozy feed must ask for leisure-all with the window flag, and must not keep
+  // the empty answer the old study gate returned for it
   const coldCozyContext = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const coldCozyPage = await coldCozyContext.newPage();
   await coldCozyPage.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await coldCozyPage.evaluate(() => {
+    localStorage.setItem(
+      'serein:v1:leisure-all',
+      JSON.stringify({ items: [], fetchedAt: Date.now(), source: 'api' }),
+    );
+    localStorage.setItem(
+      'serein:history',
+      JSON.stringify([
+        {
+          watchedAt: Date.now(),
+          video: {
+            id: 'old-1',
+            title: 'Bigg Boss old episode',
+            channel: 'Sample TV',
+            channelId: 'sample-tv',
+            description: '',
+            thumbnail: '',
+            durationSec: 3600,
+            publishedAt: new Date().toISOString(),
+          },
+        },
+      ]),
+    );
+  });
+  await coldCozyPage.reload({ waitUntil: 'networkidle' });
   const coldCozyUrls = [];
   coldCozyPage.on('request', (request) => coldCozyUrls.push(request.url()));
   await coldCozyPage.locator('#free').click();
@@ -979,13 +1005,20 @@ await withBrowser(async (browser) => {
   check(
     coldCozyUrls.some(
       (url) =>
-        url.includes('/api/videos') && url.includes('topic=leisure-all') && url.includes('free=1'),
+        url.includes('/api/videos') &&
+        url.includes('topic=leisure-all') &&
+        url.includes('free=1') &&
+        url.includes('gate=2'),
     ),
-    'a cold cozy feed did not send free=1 for leisure-all',
+    'a cold cozy feed did not ask for leisure-all with free=1 and gate=2',
   );
   check(
-    (await coldCozyPage.locator('.card').count()) > 0,
-    'a cold cozy feed showed no videos',
+    (await coldCozyPage.getByText('Back to studies after this.').count()) === 1,
+    'a cached empty window answer kept the feed empty',
+  );
+  check(
+    (await coldCozyPage.locator('.continue').count()) === 0,
+    'Continue watching was still shown inside the window',
   );
   await coldCozyContext.close();
 
@@ -996,7 +1029,7 @@ await withBrowser(async (browser) => {
   await cozyFeedPage.evaluate(() => {
     const titles = [
       'Bigg Boss latest episode',
-      'Bhabhi ji ghar par hai full episode',
+      'Bhabi Ji Ghar Par Hai! | Full Ep. 2498',
       'Taarak Mehta Ka Ooltah Chashmah',
       'Indian politics today',
     ];
@@ -1064,6 +1097,12 @@ await withBrowser(async (browser) => {
   check(
     !cozyUrls.some((url) => url.includes('/api/videos') && url.includes('q=')),
     'switching leisure tabs spent a search',
+  );
+  await cozyFeedPage.getByRole('link', { name: 'Bhabhi ji ghar par hai' }).click();
+  await cozyFeedPage.waitForLoadState('networkidle');
+  check(
+    (await cozyFeedPage.locator('.card').count()) > 0,
+    'the Bhabhi tab hid And TV "Bhabi Ji" episodes',
   );
   await cozyFeedPage.goto(BASE + '/?topic=physics', { waitUntil: 'networkidle' });
   check(

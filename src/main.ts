@@ -250,7 +250,8 @@ function remember(items: Video[]) {
 
 for (const id of [...app.topics.map((topic) => topic.id), 'leisure-all']) {
   const cached = readCache(id);
-  if (cached) {
+  // The old study gate answered the window feed with an empty list; never keep that.
+  if (cached && !(id === 'leisure-all' && cached.items.length === 0)) {
     state.store.set(id, cached);
     remember(cached.items);
   }
@@ -290,7 +291,8 @@ async function loadTopic(topicId: string, refresh = false) {
     );
     state.store.set(topicId, result);
     remember(result.items);
-    writeCache(topicId, result);
+    // An empty window answer is not worth six hours of cache; ask again next visit.
+    if (!(topicId === 'leisure-all' && result.items.length === 0)) writeCache(topicId, result);
   } catch {
     const previous = state.store.get(topicId);
     state.store.set(

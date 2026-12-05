@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import app from '../config/app.json';
 import type { Video } from '../api/filters';
 import { COZY_ENDING, COZY_LINE, leisureItems, type LeisureTab } from '../src/leisure';
 
@@ -40,6 +41,14 @@ describe('leisureItems', () => {
 
   it('returns nothing for an unknown tab', () => {
     expect(leisureItems(items, 'politics', tabs)).toEqual([]);
+  });
+});
+
+describe('the real leisure tabs', () => {
+  it('keeps And TV "Bhabi Ji" episodes on the Bhabhi tab', () => {
+    const realTabs = app.leisure.tabs as LeisureTab[];
+    const rows = [video('d', 'Bhabi Ji Ghar Par Hai! | Full Ep. 2498 | And TV')];
+    expect(leisureItems(rows, 'bhabhi', realTabs).map((item) => item.id)).toEqual(['d']);
   });
 });
 
